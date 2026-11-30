@@ -1,7 +1,14 @@
 /**
  * Authenticated pump.fun and fomo.family transport: service-worker fetch, then a tab fallback.
  */
-import { FOMO_ORIGIN, FOMO_TAB_PATTERN, PUMP_ORIGIN, PUMP_TAB_PATTERN } from "../shared/constants.js";
+import {
+  FOMO_API,
+  FOMO_ORIGIN,
+  FOMO_SOLANA_NETWORK,
+  FOMO_TAB_PATTERN,
+  PUMP_ORIGIN,
+  PUMP_TAB_PATTERN,
+} from "../shared/constants.js";
 import { errMessage } from "../shared/format.js";
 import { request } from "../shared/http.js";
 
@@ -36,15 +43,75 @@ export async function pumpCall(url, init) {
 }
 
 /**
- * fomo.family calls. The web app signs in with cookies, which a direct call carries.
- * When they have expired (401) or the call is refused, retry inside a fomo.family tab,
- * where the app keeps the login fresh. Status checks pass createTab: false so a
- * background tab is only opened when actually posting.
+ * fomo.family signs in with a cookie that lasts about an hour, and only fomo's own app
+ * renews it (when fomo.family is open). So when fomo says signed out and no fomo.family tab
+ * is open, open one in the background, let the app renew the cookie, retry, and close it.
+ */
+/** fomo answers 431 when the cookie is gone (expired cookies are dropped) and 401 when it's stale. */
+const FOMO_SIGNED_OUT = new Set([401, 431]);
+const FOMO_RENEW_TRIES = 8;
+const FOMO_RENEW_GAP_MS = 1500;
+const FOMO_SIGNED_OUT_PAUSE_MS = 10 * 60_000;
+let fomoRenewal = null;
+let fomoSignedOutUntil = 0;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The session test: fomo's own "who am I" lookup. Read-only, so it is safe to repeat. */
+const FOMO_WHOAMI = [
+  `${FOMO_API}/v2/users/current`,
+  { method: "GET", headers: { "content-type": "application/json", "x-supported-chains": String(FOMO_SOLANA_NETWORK) } },
+];
+
+/**
+ * Resolves to the caller's request sent once more after the sign-in is renewed,
+ * or null if fomo still says signed out. Only the session test is repeated, never
+ * the caller's request, so a thesis can't post twice.
+ */
+function renewFomoSession(url, init) {
+  if (Date.now() < fomoSignedOutUntil) return Promise.resolve(null);
+  // One background tab at a time, however many checks hit the 401 together.
+  fomoRenewal ||= (async () => {
+    const tab = await chrome.tabs.create({ url: `${FOMO_ORIGIN}/`, active: false });
+    try {
+      await waitForTabComplete(tab.id, 20000);
+      for (let i = 0; i < FOMO_RENEW_TRIES; i++) {
+        const res = await request(...FOMO_WHOAMI);
+        if (res.ok) return true;
+        await sleep(FOMO_RENEW_GAP_MS);
+      }
+      fomoSignedOutUntil = Date.now() + FOMO_SIGNED_OUT_PAUSE_MS;
+      return false;
+    } finally {
+      chrome.tabs.remove(tab.id).catch(() => {});
+      fomoRenewal = null;
+    }
+  })();
+  return fomoRenewal.then((renewed) => (renewed ? request(url, init) : null));
+}
+
+/**
+ * fomo.family calls: service-worker fetch first (Origin rewritten, cookies carried).
+ * - signed out (401/431) with a fomo.family tab open: run it in that tab.
+ * - signed out with none open: renew the sign-in in a background tab, then retry.
+ * - status 0 / 403 (refused): run it in a fomo.family tab, opened only when posting.
  */
 export async function fomoCall(url, init, { createTab = false } = {}) {
   let res = await request(url, init);
   let via = "direct";
-  if (!res.ok && (res.status === 0 || res.status === 401 || res.status === 403)) {
+  if (res.ok) return { ...res, via };
+
+  if (FOMO_SIGNED_OUT.has(res.status)) {
+    const [open] = await chrome.tabs.query({ url: FOMO_TAB_PATTERN });
+    if (open) {
+      const viaTab = await runInTab(FOMO_TAB_PATTERN, FOMO_ORIGIN, url, init, { createIfMissing: false });
+      if (viaTab) return { ...viaTab, via: "tab" };
+    }
+    const renewed = await renewFomoSession(url, init);
+    return renewed ? { ...renewed, via } : { ...res, via };
+  }
+
+  if (res.status === 0 || res.status === 403) {
     const viaTab = await runInTab(FOMO_TAB_PATTERN, FOMO_ORIGIN, url, init, { createIfMissing: createTab });
     if (viaTab) {
       res = viaTab;
