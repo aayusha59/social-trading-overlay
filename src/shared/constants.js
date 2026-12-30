@@ -25,9 +25,12 @@ export const FOMO_ORIGIN = "https://fomo.family";
 export const FOMO_API = "https://prod-api.fomo.family";
 export const FOMO_TAB_PATTERN = "*://fomo.family/*";
 export const FOMO_SOLANA_NETWORK = 1399811149;
-export const FOMO_MAX_THESIS_LEN = 3000;
 
-export const MAX_MESSAGE_LEN = 280;
+/**
+ * The limits in each site's own composer. Neither API reports them, so these only drive the
+ * counter: longer text is still sent, and the site decides.
+ */
+export const TEXT_LIMIT = { pump: 2000, fomo: 3000 };
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 export const STATS_POLL_MS = 3000;
 

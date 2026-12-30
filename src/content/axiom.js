@@ -2,7 +2,7 @@
  * Content-script entry for axiom.trade coin pages (/meme/* and /token/*).
  * Detects the coin mint, puts the Callout button in Axiom's header, and talks to the service worker.
  */
-import { BASE58_FULL, MAX_MESSAGE_LEN, STATS_POLL_MS } from "../shared/constants.js";
+import { BASE58_FULL, STATS_POLL_MS, TEXT_LIMIT } from "../shared/constants.js";
 import { shortAddr } from "../shared/format.js";
 import { send } from "../shared/messaging.js";
 import { canScanPage, detectMintFromDom, pairFromUrl } from "./detect.js";
@@ -295,6 +295,13 @@ async function refreshAuth() {
   overlay.renderAuth(res, dest);
 }
 
+/** Added to a refusal when length is the likely reason. */
+function overLimit(content, dest) {
+  const limit = TEXT_LIMIT[dest];
+  if (content.length <= limit) return "";
+  return ` It's ${content.length.toLocaleString("en-US")} characters, over the usual ${limit.toLocaleString("en-US")}.`;
+}
+
 async function submitThesis() {
   if (state.busy || !state.mint) return;
   const content = overlay.getMessage();
@@ -320,7 +327,7 @@ async function submitThesis() {
     refreshFomoState();
     return;
   }
-  overlay.setStatus(res.error || "fomo request failed.", "err", res.data || null);
+  overlay.setStatus((res.error || "fomo request failed.") + overLimit(content, "fomo"), "err", res.data || null);
 }
 
 async function useManual(value) {
@@ -390,10 +397,6 @@ async function submitCallout() {
   if (overlay.getDest() === "fomo") return submitThesis();
   if (state.busy || !state.mint || state.ineligible) return;
   const content = overlay.getMessage();
-  if (content.length > MAX_MESSAGE_LEN) {
-    overlay.setStatus(`pump.fun takes up to ${MAX_MESSAGE_LEN} characters; this is ${content.length}.`, "err");
-    return;
-  }
   if (state.existing && !content) {
     overlay.setStatus("Type your update first.", "err");
     overlay.focusMessage();
@@ -432,7 +435,7 @@ async function submitCallout() {
 
   const hint = res.status === 401 ? " Sign in to pump.fun in this browser, then retry." : "";
   const head = res.status ? `pump.fun returned ${res.status}.` : res.error || "Request failed.";
-  overlay.setStatus(head + hint, "err", res.data || res.error || null);
+  overlay.setStatus(head + hint + overLimit(content, "pump"), "err", res.data || res.error || null);
   overlay.render(state);
 }
 

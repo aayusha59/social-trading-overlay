@@ -20,7 +20,7 @@ On `axiom.trade/meme/*` and `axiom.trade/token/*` it adds a **Callout** button n
 |            | pump.fun                               | fomo                                                                                   |
 | ---------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
 | Posts as   | A callout. Updates are author replies. | A thesis on your trade for that coin.                                                  |
-| Length     | 280 characters                         | 3,000 characters                                                                       |
+| Length     | 2,000 characters                       | 3,000 characters                                                                       |
 | Images     | Paste, drop, or pick a file            | Not yet (fomo doesn't take them)                                                       |
 | Live stats | Likes, views, replies, shares, quotes  | Likes, views                                                                           |
 | Needs      | Signed in to pump.fun                  | Signed in to fomo.family, and a trade on the coin: open, or sold less than 3 hours ago |
@@ -50,6 +50,8 @@ After updating the files, click **Reload** on the extension card, then refresh a
 Close it with the X, Esc, or a click outside. Your draft stays until you post it.
 
 If the overlay picked the wrong coin, expand **Wrong coin? Paste the CA** and paste the mint address.
+
+The counter shows each site's usual text limit and turns red past it, but nothing is cut off: the site decides whether to take the post.
 
 There is no local cooldown. Eligibility, duplicates, and rate limits come from pump.fun and fomo. When fomo refuses a thesis (no trade on the coin, sold too long ago, posting too fast, or moderation), the overlay says why.
 
