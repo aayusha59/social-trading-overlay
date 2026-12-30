@@ -73,7 +73,7 @@ export const MINT_LINK_PATTERNS = [
  * Paths match the public web client's route contract.
  */
 export const API = {
-  coin: `${PUMP_API}/coins-v2/{{mint}}`,
+  coins: `${PUMP_API}/coins-v2/mints`,
   me: `${PUMP_API}/auth/my-profile`,
   user: `${PUMP_API}/users/{{address}}`,
   eligibility: `${PUMP_API}/callout/eligibility/{{mint}}`,

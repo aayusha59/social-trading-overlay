@@ -34,7 +34,12 @@ const state = {
 let overlay = null;
 let scanTimer = null;
 let resolveAttempts = 0;
-const MAX_RESOLVE_ATTEMPTS = 5;
+let nextResolveAt = 0;
+/** The first tries run back to back while the page draws. */
+const QUICK_RESOLVE_ATTEMPTS = 5;
+/** A pool can take a minute to reach the lookup services, so then keep asking for about 2 minutes. */
+const RESOLVE_RETRY_MS = 5000;
+const MAX_RESOLVE_ATTEMPTS = QUICK_RESOLVE_ATTEMPTS + 24;
 
 async function boot() {
   if (!document.body) {
@@ -82,9 +87,7 @@ async function boot() {
       onRouteChange();
     }
     launcher.place(!!state.pair);
-    if (state.pair && !state.mintVerified && !state.resolving && resolveAttempts < MAX_RESOLVE_ATTEMPTS) {
-      resolveMint();
-    }
+    if (state.pair && !state.mintVerified) resolveMint();
   }, 400);
 
   window.addEventListener("popstate", onRouteChange);
@@ -138,6 +141,7 @@ function onRouteChange() {
     state.detectFailed = false;
     state.rejected.clear();
     resolveAttempts = 0;
+    nextResolveAt = 0;
     overlay.setAttachment(null);
     stopStatsPoll();
   }
@@ -165,7 +169,8 @@ async function tryAdopt(candidate, source, { verified = false, hint = null } = {
     state.rejected.add(candidate);
     return false;
   }
-  if (source !== "manual paste" && pairFromUrl() !== pairAtStart) return false;
+  // Meanwhile you may have changed page, or pasted the CA yourself.
+  if (source !== "manual paste" && (pairFromUrl() !== pairAtStart || state.mintVerified)) return false;
   state.mint = candidate;
   state.coin = res.coin;
   state.resolvedFor = state.pair;
@@ -208,9 +213,13 @@ async function refreshCalloutState() {
 async function resolveMint() {
   if (state.contextLost || state.resolving) return;
   if (state.mintVerified && state.resolvedFor === state.pair && state.mint) return;
-  if (resolveAttempts >= MAX_RESOLVE_ATTEMPTS) return;
+  if (resolveAttempts >= MAX_RESOLVE_ATTEMPTS || Date.now() < nextResolveAt) return;
+  // Background tabs wait, so many open coins don't use up the lookup services' rate limits.
+  if (document.hidden && resolveAttempts >= QUICK_RESOLVE_ATTEMPTS) return;
   state.resolving = true;
   resolveAttempts += 1;
+  // A coin refused earlier may only have been too new.
+  if (resolveAttempts > QUICK_RESOLVE_ATTEMPTS) state.rejected.clear();
   try {
     const pair = state.pair || pairFromUrl();
     if (!pair) return;
@@ -226,18 +235,14 @@ async function resolveMint() {
       if (await tryAdopt(fromDom, "page", { verified: false })) return;
     }
     if (!state.mint) {
-      const more = resolveAttempts < MAX_RESOLVE_ATTEMPTS;
-      state.detectFailed = !more;
+      state.detectFailed = resolveAttempts >= MAX_RESOLVE_ATTEMPTS;
       overlay.render(state);
-      overlay.setStatus(
-        more
-          ? "Still looking up the CA. Paste it below if you have it."
-          : "Could not detect the CA. Paste the mint address below.",
-        "",
-      );
+      if (state.detectFailed) overlay.setStatus("Could not detect the CA. Paste the mint address below.", "");
+      else if (resolveAttempts === 1) overlay.setStatus("Still looking up the CA. Paste it below if you have it.", "");
     }
   } finally {
     state.resolving = false;
+    if (resolveAttempts >= QUICK_RESOLVE_ATTEMPTS) nextResolveAt = Date.now() + RESOLVE_RETRY_MS;
   }
 }
 
