@@ -44,7 +44,7 @@ async function handleMessage(msg, sender) {
     case "GET_CALLOUT":
       return getCallout(msg.calloutId);
     case "CREATE_CALLOUT":
-      return createCallout(msg.mint, msg.content, msg.image || null);
+      return createCallout(msg.mint, msg.content, msg.attachment || null);
     case "FOMO_AUTH":
       return fomoAuth();
     case "FOMO_THESIS":

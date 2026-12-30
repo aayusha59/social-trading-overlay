@@ -22,7 +22,8 @@ export class Overlay {
     /** Which of your posts the card shows once there's an update: "first" or "latest". */
     this.view = "latest";
     this.ui = null;
-    this.image = null;
+    /** { kind: "image", name, type, size, dataUrl }, or null. */
+    this.attachment = null;
     /** Id and stats of the post last drawn, so stats that went up since can be highlighted. */
     this.lastDrawn = null;
     this.coinImageKey = null;
@@ -161,9 +162,10 @@ export class Overlay {
     }
   }
 
-  getImage() {
-    if (!this.image) return null;
-    return { name: this.image.name, type: this.image.type, dataUrl: this.image.dataUrl };
+  getAttachment() {
+    if (!this.attachment) return null;
+    const { kind, name, type, dataUrl } = this.attachment;
+    return { kind, name, type, dataUrl };
   }
 
   clearComposer() {
@@ -250,6 +252,18 @@ export class Overlay {
     this.lastDrawn = { id: post.id, stats: post.stats };
   }
 
+  #renderAttachment() {
+    const { ui, attachment } = this;
+    ui.attach.hidden = !attachment;
+    if (attachment) {
+      ui.attachImg.src = attachment.dataUrl;
+      ui.attachName.textContent = `${attachment.name} \u00b7 ${fmtBytes(attachment.size)}`;
+    } else {
+      ui.attachImg.removeAttribute("src");
+    }
+  }
+
+  /** Attaches an image file, or clears the attachment when given null. */
   setAttachment(file) {
     if (!this.ui) return;
     if (file && this.dest === "fomo") {
@@ -257,9 +271,8 @@ export class Overlay {
       return;
     }
     if (!file) {
-      this.image = null;
-      this.ui.attach.hidden = true;
-      this.ui.attachImg.removeAttribute("src");
+      this.attachment = null;
+      this.#renderAttachment();
       return;
     }
     if (!file.type.startsWith("image/")) {
@@ -272,10 +285,9 @@ export class Overlay {
     }
     const reader = new FileReader();
     reader.onload = () => {
-      this.image = { name: file.name || "image.png", type: file.type, size: file.size, dataUrl: reader.result };
-      this.ui.attachImg.src = reader.result;
-      this.ui.attachName.textContent = `${this.image.name} \u00b7 ${fmtBytes(file.size)}`;
-      this.ui.attach.hidden = false;
+      const { name, type, size } = file;
+      this.attachment = { kind: "image", name: name || "image.png", type, size, dataUrl: reader.result };
+      this.#renderAttachment();
       this.setStatus("", "");
     };
     reader.onerror = () => this.setStatus("Could not read that image.", "err");
@@ -546,7 +558,7 @@ function panelHtml() {
               <div class="apc-attach" data-attach hidden>
                 <img data-attach-img alt="">
                 <span class="apc-attach-name" data-attach-name></span>
-                <button type="button" class="apc-icon" data-attach-remove aria-label="Remove image" title="Remove image">${CLOSE_ICON}</button>
+                <button type="button" class="apc-icon" data-attach-remove aria-label="Remove attachment" title="Remove">${CLOSE_ICON}</button>
               </div>
               <div class="apc-tools" data-emojis>
                 ${emojis}

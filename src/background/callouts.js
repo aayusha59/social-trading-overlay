@@ -164,9 +164,11 @@ async function postUpdate(existing, content, image) {
   };
 }
 
-export async function createCallout(mint, content, image) {
+/** `attachment` is { kind: "image", name, type, dataUrl }, or null. */
+export async function createCallout(mint, content, attachment) {
   if (!BASE58_FULL.test(mint || "")) return { ok: false, error: "Invalid mint address" };
 
+  const image = attachment?.kind === "image" ? attachment : null;
   const state = await calloutState(mint);
   if (state.ok && state.existing) return postUpdate(state.existing, content, image);
   if (state.ok && state.eligible === false) {

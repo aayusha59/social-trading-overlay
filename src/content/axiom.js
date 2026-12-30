@@ -417,8 +417,8 @@ async function submitCallout() {
   overlay.setStatus(state.existing ? "Posting update..." : "Posting callout...", "");
 
   const mint = state.mint;
-  const image = overlay.getImage();
-  const res = await send({ type: "CREATE_CALLOUT", mint, content, image });
+  const attachment = overlay.getAttachment();
+  const res = await send({ type: "CREATE_CALLOUT", mint, content, attachment });
   state.busy = false;
   if (state.mint !== mint) return;
 
@@ -428,7 +428,7 @@ async function submitCallout() {
 
   if (res.ok) {
     const name = state.coin ? state.coin.symbol : shortAddr(mint);
-    const withImg = image ? " with image" : "";
+    const withImg = attachment ? " with image" : "";
     overlay.setStatus(
       res.kind === "update"
         ? `Update${withImg} posted to your ${name} callout.`
