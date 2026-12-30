@@ -3,15 +3,26 @@ import { API, BASE58_FULL } from "../shared/constants.js";
 import { fill, request } from "../shared/http.js";
 import { resolvePairOnAxiomTab } from "./axiomPair.js";
 
-function mapPump(c, mint) {
+function mapPump(c) {
   return {
-    mint: c.mint || mint,
+    mint: c.mint,
     name: c.name || "",
     symbol: c.symbol || "",
     image: c.image_uri || c.image || "",
     marketCapUsd: c.usd_market_cap ?? c.marketCap ?? null,
     complete: !!c.complete,
   };
+}
+
+/** pump.fun's own batch lookup. It leaves out coins it doesn't know, so `coin` is null for those. */
+async function pumpCoin(mint) {
+  const res = await request(API.coins, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ mints: [mint] }),
+  });
+  const coin = Array.isArray(res.data) ? res.data.find((c) => c?.mint === mint) : null;
+  return { coin: coin || null, status: res.status, error: res.error };
 }
 
 /**
@@ -21,10 +32,8 @@ function mapPump(c, mint) {
 export async function lookupCoin(mint, { allowUnknown = false } = {}) {
   if (!BASE58_FULL.test(mint || "")) return { ok: false, error: "Invalid mint address" };
 
-  const pump = await request(fill(API.coin, { mint }), { method: "GET" });
-  if (pump.ok && pump.data && (pump.data.mint || pump.data.symbol || pump.data.name)) {
-    return { ok: true, source: "pump", coin: mapPump(pump.data, mint) };
-  }
+  const pump = await pumpCoin(mint);
+  if (pump.coin) return { ok: true, source: "pump", coin: mapPump(pump.coin) };
 
   const dex = await request(fill(API.dexToken, { token: mint }), { method: "GET" });
   const pairs = dex.data?.pairs || [];
@@ -111,8 +120,8 @@ export async function resolvePair(pair, tabId) {
     return remember({ ok: true, mint, source: "dexscreener-search" });
   }
 
-  const pump = await request(fill(API.coin, { mint: pair }), { method: "GET" });
-  if (pump.ok && pump.data?.mint) return remember({ ok: true, mint: pump.data.mint, source: "pump-mint" });
+  const pump = await pumpCoin(pair);
+  if (pump.coin) return remember({ ok: true, mint: pump.coin.mint, source: "pump-mint" });
 
   const gecko = await request(fill(API.geckoPool, { pair }), { method: "GET" });
   const geckoId = gecko.data?.data?.relationships?.base_token?.data?.id;
