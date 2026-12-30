@@ -31,6 +31,9 @@ export const FOMO_SOLANA_NETWORK = 1399811149;
  * counter: longer text is still sent, and the site decides.
  */
 export const TEXT_LIMIT = { pump: 2000, fomo: 3000 };
+
+/** Where pump.fun's own recorder stops. */
+export const MAX_VOICE_MS = 119_000;
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 export const STATS_POLL_MS = 3000;
 
@@ -77,6 +80,8 @@ export const API = {
   userMintCallout: `${PUMP_API}/callout/user/{{userId}}/mint/{{mint}}`,
   replies: `${PUMP_API}/callout/{{calloutId}}/replies`,
   callout: `${PUMP_API}/callout/{{calloutId}}`,
+  uploadVoice: `${PUMP_API}/callout/media?kind=audio`,
+  media: `${PUMP_API}/callout/media/{{mediaId}}`,
   positions: `${PUMP_API}/user-positions/{{userId}}?mints={{mint}}&updatesLimit=0`,
   walletTokens: `${PUMP_PROFILE_API}/balance/tokens/{{wallet}}?page={{page}}&size=100`,
   dexPair: `${DEXSCREENER}/pairs/solana/{{pair}}`,

@@ -23,6 +23,12 @@ export function fmtStat(n) {
   return String(v);
 }
 
+/** 75000 -> "1:15" */
+export function fmtClock(ms) {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export function fmtBytes(n) {
   return n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 }

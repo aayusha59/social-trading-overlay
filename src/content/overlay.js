@@ -1,11 +1,13 @@
 import {
   MAX_IMAGE_BYTES,
+  MAX_VOICE_MS,
   OVERLAY_HOST_ID,
   PUMP_COIN_IMAGE,
   QUICK_EMOJIS,
   TEXT_LIMIT,
 } from "../shared/constants.js";
-import { fmtBytes, fmtStat, fmtUsd, shortAddr, timeAgo } from "../shared/format.js";
+import { fmtBytes, fmtClock, fmtStat, fmtUsd, shortAddr, timeAgo } from "../shared/format.js";
+import { VoiceRecorder, playTake, readDataUrl } from "./voice.js";
 
 /**
  * The callout composer: a modal dialog in a shadow root, over the live Axiom page.
@@ -22,7 +24,26 @@ export class Overlay {
     /** Which of your posts the card shows once there's an update: "first" or "latest". */
     this.view = "latest";
     this.ui = null;
-    this.image = null;
+    /** One image or voice note: { kind, name, type, dataUrl }. Voice notes also carry decoded `audio`. */
+    this.attachment = null;
+    /** How long the current recording is, or null when not recording. */
+    this.recordingMs = null;
+    /** Stops the playing voice note; null when nothing plays. */
+    this.stopPlaying = null;
+    this.recorder = new VoiceRecorder({
+      onChange: (ms) => {
+        this.recordingMs = ms;
+        this.#renderAttachment();
+        this.#renderButton(this.lastState || {});
+      },
+      onTake: (take) => {
+        this.#stopPlayback();
+        this.attachment = take;
+        this.#renderAttachment();
+        this.setStatus("", "");
+      },
+      onError: (message) => this.setStatus(message, "err"),
+    });
     /** Id and stats of the post last drawn, so stats that went up since can be highlighted. */
     this.lastDrawn = null;
     this.coinImageKey = null;
@@ -80,7 +101,9 @@ export class Overlay {
       attachImg: q("[data-attach-img]"),
       attachName: q("[data-attach-name]"),
       attachRemove: q("[data-attach-remove]"),
+      attachPlay: q("[data-attach-play]"),
       attachBtn: q("[data-attach-btn]"),
+      micBtn: q("[data-mic-btn]"),
       file: q("[data-file]"),
       emojis: q("[data-emojis]"),
       count: q("[data-count]"),
@@ -129,6 +152,10 @@ export class Overlay {
     return this.dest;
   }
 
+  isRecording() {
+    return this.recorder.isActive();
+  }
+
   #updateCount() {
     const length = this.ui.msg.value.trim().length;
     const limit = TEXT_LIMIT[this.dest];
@@ -144,9 +171,12 @@ export class Overlay {
       button.setAttribute("aria-pressed", String(button.dataset.destBtn === this.dest));
     }
     this.#updateCount();
-    // fomo doesn't take images yet, and the hidden-callout check is pump-only.
+    // fomo doesn't take images or voice notes, and the hidden-callout check is pump-only.
+    // An attachment stays put while you look at fomo, and is there when you switch back.
     ui.attachBtn.hidden = fomo;
-    if (fomo) this.setAttachment(null);
+    ui.micBtn.hidden = fomo;
+    if (fomo) this.#endAudio();
+    this.#renderAttachment();
     ui.diagnose.hidden = fomo;
     // On fomo it's a thesis, not a callout. The saved choice can load after the first
     // render, so redraw the labels here instead of waiting for the next one.
@@ -161,9 +191,10 @@ export class Overlay {
     }
   }
 
-  getImage() {
-    if (!this.image) return null;
-    return { name: this.image.name, type: this.image.type, dataUrl: this.image.dataUrl };
+  getAttachment() {
+    if (!this.attachment) return null;
+    const { kind, name, type, dataUrl } = this.attachment;
+    return { kind, name, type, dataUrl };
   }
 
   clearComposer() {
@@ -250,16 +281,72 @@ export class Overlay {
     this.lastDrawn = { id: post.id, stats: post.stats };
   }
 
-  setAttachment(file) {
+  #stopPlayback() {
+    this.stopPlaying?.();
+    this.stopPlaying = null;
+  }
+
+  /** Stops the mic and any playback. What was recorded so far is kept. */
+  #endAudio() {
+    this.recorder.stop();
+    this.#stopPlayback();
+  }
+
+  #renderAttachment() {
+    const { ui, attachment, recordingMs } = this;
+    const recording = recordingMs !== null;
+    const voice = recording || attachment?.kind === "voice";
+    ui.attach.hidden = this.dest === "fomo" || !(recording || attachment);
+    ui.attach.classList.toggle("recording", recording);
+    ui.micBtn.setAttribute("aria-pressed", String(recording));
+    ui.attachImg.hidden = voice;
+    ui.attachPlay.hidden = !voice;
+    ui.attachPlay.textContent = recording || this.stopPlaying ? "Stop" : "Play";
+    if (recording) {
+      ui.attachName.textContent = `Recording ${fmtClock(recordingMs)} / ${fmtClock(MAX_VOICE_MS)}`;
+    } else if (voice) {
+      ui.attachName.textContent = `Voice note \u00b7 ${fmtClock(attachment.audio.duration * 1000)}`;
+    } else if (attachment) {
+      ui.attachImg.src = attachment.dataUrl;
+      ui.attachName.textContent = `${attachment.name} \u00b7 ${fmtBytes(attachment.size)}`;
+    } else {
+      ui.attachImg.removeAttribute("src");
+    }
+  }
+
+  #togglePlay() {
+    if (this.recorder.isActive()) {
+      this.recorder.stop();
+      return;
+    }
+    if (this.stopPlaying) {
+      this.#stopPlayback();
+    } else {
+      const stop = playTake(this.attachment.audio, () => {
+        if (this.stopPlaying === stop) this.stopPlaying = null;
+        this.#renderAttachment();
+      });
+      this.stopPlaying = stop;
+    }
+    this.#renderAttachment();
+  }
+
+  /** Attaches an image file, or clears the attachment and any recording when given null. */
+  async setAttachment(file) {
     if (!this.ui) return;
     if (file && this.dest === "fomo") {
       this.setStatus("fomo doesn't take images yet. Switch to pump.fun to attach one.", "err");
       return;
     }
     if (!file) {
-      this.image = null;
-      this.ui.attach.hidden = true;
-      this.ui.attachImg.removeAttribute("src");
+      this.recorder.stop({ keep: false });
+      this.#stopPlayback();
+      this.attachment = null;
+      this.#renderAttachment();
+      return;
+    }
+    if (this.recorder.isActive()) {
+      this.setStatus("Stop the recording first.", "err");
       return;
     }
     if (!file.type.startsWith("image/")) {
@@ -270,16 +357,15 @@ export class Overlay {
       this.setStatus(`Image is ${fmtBytes(file.size)}; keep it under ${fmtBytes(MAX_IMAGE_BYTES)}.`, "err");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.image = { name: file.name || "image.png", type: file.type, size: file.size, dataUrl: reader.result };
-      this.ui.attachImg.src = reader.result;
-      this.ui.attachName.textContent = `${this.image.name} \u00b7 ${fmtBytes(file.size)}`;
-      this.ui.attach.hidden = false;
+    try {
+      const dataUrl = await readDataUrl(file);
+      this.#stopPlayback();
+      this.attachment = { kind: "image", name: file.name || "image.png", type: file.type, size: file.size, dataUrl };
+      this.#renderAttachment();
       this.setStatus("", "");
-    };
-    reader.onerror = () => this.setStatus("Could not read that image.", "err");
-    reader.readAsDataURL(file);
+    } catch {
+      this.setStatus("Could not read that image.", "err");
+    }
   }
 
   /**
@@ -367,13 +453,14 @@ export class Overlay {
 
   #renderButton(state) {
     const { ui } = this;
+    ui.micBtn.disabled = !!state.busy;
     if (this.dest === "fomo") {
       ui.callout.textContent = state.busy ? "Posting..." : state.fomoExisting ? "Update thesis" : "Post thesis";
       ui.callout.disabled = state.busy || !state.mint;
       return;
     }
     ui.callout.textContent = state.busy ? "Posting..." : state.existing ? "Update callout" : "Call out";
-    ui.callout.disabled = state.busy || !state.mint || !!state.ineligible;
+    ui.callout.disabled = state.busy || !state.mint || !!state.ineligible || this.recordingMs !== null;
   }
 
   #bind() {
@@ -384,6 +471,8 @@ export class Overlay {
       ui.dialog.addEventListener(type, (e) => e.stopPropagation());
     }
     ui.close.addEventListener("click", () => ui.dialog.close());
+    // The mic never stays on behind a closed overlay.
+    ui.dialog.addEventListener("close", () => this.#endAudio());
     window.addEventListener("resize", () => {
       if (this.isOpen()) this.#center();
     });
@@ -451,7 +540,21 @@ export class Overlay {
       if (ui.file.files?.[0]) this.setAttachment(ui.file.files[0]);
       ui.file.value = "";
     });
-    ui.attachRemove.addEventListener("click", () => this.setAttachment(null));
+    ui.attachRemove.addEventListener("click", () => {
+      // While recording, this only drops the recording, not what was attached before it.
+      if (this.recorder.isActive()) this.recorder.stop({ keep: false });
+      else this.setAttachment(null);
+    });
+    ui.attachPlay.addEventListener("click", () => this.#togglePlay());
+    ui.micBtn.addEventListener("click", () => {
+      if (this.recorder.isActive()) {
+        this.recorder.stop();
+        return;
+      }
+      this.#stopPlayback();
+      this.setStatus("", "");
+      this.recorder.start();
+    });
     ui.emojis.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-emoji]");
       if (btn) this.#insertAtCursor(btn.dataset.emoji);
@@ -501,6 +604,9 @@ function headline({ latest, updateCount }, post, dest) {
 const CLOSE_ICON =
   '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
 
+const MIC_ICON =
+  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="5.75" y="1.75" width="4.5" height="7.5" rx="2.25"/><path d="M3.25 7.5a4.75 4.75 0 0 0 9.5 0M8 12.25v2"/></svg>';
+
 /** Drawn in this order on both sites. A site that doesn't count one leaves it out. */
 const STATS = {
   likes: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5S2 10 2 5.9A3.1 3.1 0 0 1 8 4.6a3.1 3.1 0 0 1 6 1.3C14 10 8 13.5 8 13.5Z"/></svg>',
@@ -545,11 +651,13 @@ function panelHtml() {
               <textarea id="apc-msg" data-msg placeholder="Why are you calling this out?"></textarea>
               <div class="apc-attach" data-attach hidden>
                 <img data-attach-img alt="">
+                <button type="button" class="apc-secondary" data-attach-play hidden>Play</button>
                 <span class="apc-attach-name" data-attach-name></span>
-                <button type="button" class="apc-icon" data-attach-remove aria-label="Remove image" title="Remove image">${CLOSE_ICON}</button>
+                <button type="button" class="apc-icon" data-attach-remove aria-label="Remove attachment" title="Remove">${CLOSE_ICON}</button>
               </div>
               <div class="apc-tools" data-emojis>
                 ${emojis}
+                <button type="button" class="apc-mic" data-mic-btn aria-pressed="false" aria-label="Record a voice note" title="Record a voice note">${MIC_ICON}</button>
                 <button type="button" class="apc-attach-btn" data-attach-btn title="Attach an image (or paste / drop one)">+ Image</button>
               </div>
               <input type="file" accept="image/*" data-file hidden>
