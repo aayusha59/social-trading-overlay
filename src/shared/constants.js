@@ -72,6 +72,7 @@ export const MINT_LINK_PATTERNS = [
 export const API = {
   coin: `${PUMP_API}/coins-v2/{{mint}}`,
   me: `${PUMP_API}/auth/my-profile`,
+  user: `${PUMP_API}/users/{{address}}`,
   eligibility: `${PUMP_API}/callout/eligibility/{{mint}}`,
   userMintCallout: `${PUMP_API}/callout/user/{{userId}}/mint/{{mint}}`,
   replies: `${PUMP_API}/callout/{{calloutId}}/replies`,
