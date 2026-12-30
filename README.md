@@ -63,7 +63,7 @@ That is pump.fun's listing behavior, not something this extension can override. 
 
 ## Popup
 
-The toolbar popup shows whether you're signed in to pump.fun and fomo, with a link to sign in if you're not. **Recheck** checks both again.
+The toolbar popup shows the account you're signed in to on pump.fun and fomo, with a link to sign in if you're not. **Recheck** checks both again.
 
 ## How requests are sent
 
@@ -73,6 +73,7 @@ pump.fun and fomo reject `Origin: chrome-extension://...`. The service worker in
 
 - Create: `POST /callout/create` with `{ coinMint, thesis, version: 2 }`.
 - Update: `POST /callout/{id}/replies` with `{ content }`.
+- Who you are: `GET /auth/my-profile`, then `GET /users/{address}` for the username.
 - A `409 DUPLICATE_CALLOUT` is treated as an update.
 
 **fomo** (`prod-api.fomo.family`)

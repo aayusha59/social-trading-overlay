@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 
 const SITES = {
   pump: { type: "AUTH_STATUS", url: "https://pump.fun", name: "pump.fun" },
-  fomo: { type: "FOMO_AUTH", url: "https://fomo.family", name: "fomo.family" },
+  fomo: { type: "FOMO_AUTH", url: "https://fomo.family", name: "fomo" },
 };
 
 async function check(key) {
@@ -17,15 +17,14 @@ async function check(key) {
   const res = await send({ type: site.type });
   if (res?.ok && res.loggedIn) {
     el.className = "site-status ok";
-    el.textContent = "Signed in";
-    el.title = res.user?.username ? `@${res.user.username}` : "";
+    el.textContent = res.user.username ? `@${res.user.username}` : "Signed in";
     return;
   }
   el.className = "site-status";
   el.textContent = "Not signed in. ";
   const link = document.createElement("a");
   link.href = site.url;
-  link.textContent = `Sign in on ${site.name}`;
+  link.textContent = `Sign in to ${site.name}`;
   link.addEventListener("click", (e) => {
     e.preventDefault();
     chrome.tabs.create({ url: site.url });

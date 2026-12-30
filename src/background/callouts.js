@@ -23,6 +23,14 @@ export async function authStatus() {
   };
 }
 
+/** authStatus plus the username, which pump.fun's sign-in reply can leave out. */
+export async function accountStatus() {
+  const auth = await authStatus();
+  if (!auth.loggedIn || auth.user.username || !auth.user.address) return auth;
+  const profile = await request(fill(API.user, { address: auth.user.address }), { method: "GET" });
+  return { ...auth, user: { ...auth.user, username: profile.data?.username || "" } };
+}
+
 export function summarizeCallout(raw) {
   const c = raw?.callout ? raw.callout : raw;
   if (!c?.calloutId) return null;

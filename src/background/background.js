@@ -3,7 +3,7 @@
  * then routes messages from the overlay and popup.
  */
 import { errMessage } from "../shared/format.js";
-import { authStatus, calloutState, createCallout, getCallout } from "./callouts.js";
+import { accountStatus, calloutState, createCallout, getCallout } from "./callouts.js";
 import { lookupCoin, resolvePair } from "./coins.js";
 import { diagnosePosition } from "./diagnose.js";
 import { fomoAuth, fomoThesisState, fomoThesisStats, postFomoThesis } from "./fomo.js";
@@ -38,7 +38,7 @@ async function handleMessage(msg, sender) {
     case "RESOLVE_PAIR":
       return resolvePair(msg.pair, sender?.tab?.id);
     case "AUTH_STATUS":
-      return authStatus();
+      return accountStatus();
     case "CALLOUT_STATE":
       return calloutState(msg.mint);
     case "GET_CALLOUT":
