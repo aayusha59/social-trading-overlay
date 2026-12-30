@@ -31,30 +31,68 @@ export async function accountStatus() {
   return { ...auth, user: { ...auth.user, username: profile.data?.username || "" } };
 }
 
+/**
+ * Your posts on one coin, the same shape for pump.fun and fomo:
+ *   { id, first, latest, updateCount }, each post { id, text, createdAt, stats }.
+ * `latest` is null until there's an update. Stats a site doesn't count are left out.
+ */
 export function summarizeCallout(raw) {
   const c = raw?.callout ? raw.callout : raw;
   if (!c?.calloutId) return null;
   return {
-    calloutId: c.calloutId,
-    thesis: c.thesis || "",
-    createdAt: c.createdAt || null,
-    updateCount: finiteNumber(c.updateCount),
-    coinMint: c.coinMint || null,
-    likes: finiteNumber(c.likes ?? c.likeCount),
-    views: finiteNumber(c.viewCount),
-    replies: finiteNumber(c.replyCount),
-    comments: finiteNumber(c.commentCount),
-    shares: finiteNumber(c.repostCount),
-    quotes: finiteNumber(c.quoteCount),
+    id: c.calloutId,
+    first: {
+      id: c.calloutId,
+      text: c.thesis || "",
+      createdAt: c.createdAt || null,
+      stats: {
+        likes: finiteNumber(c.likes ?? c.likeCount),
+        views: finiteNumber(c.viewCount),
+        replies: finiteNumber(c.replyCount),
+        shares: finiteNumber(c.repostCount),
+        quotes: finiteNumber(c.quoteCount),
+      },
+    },
+    latest: null,
+    updateCount: 0,
+  };
+}
+
+/** Updates are the author's own replies, newest first. The callout's updateCount stays 0, so count them here. */
+async function loadUpdates(calloutId) {
+  const res = await request(`${fill(API.replies, { calloutId })}?limit=200&filter=AUTHOR_ONLY`, { method: "GET" });
+  // Leave the fields out rather than claim there are no updates; the caller keeps what it had.
+  if (!res.ok || !Array.isArray(res.data?.replies)) return {};
+  const updates = res.data.replies.filter((r) => r?.id && !r.tombstone && !r.parentMessageId);
+  const newest = updates[0];
+  return {
+    updateCount: updates.length,
+    latest: newest
+      ? {
+          id: newest.id,
+          text: newest.content || "",
+          createdAt: newest.createdAt || null,
+          stats: {
+            likes: finiteNumber(newest.likeCount),
+            views: finiteNumber(newest.viewCount),
+            replies: finiteNumber(newest.threadReplyCount ?? newest.directReplyCount),
+            shares: finiteNumber(newest.repostCount),
+          },
+        }
+      : null,
   };
 }
 
 export async function getCallout(calloutId) {
   if (!calloutId) return { ok: false, error: "Missing callout id" };
-  const res = await request(fill(API.callout, { calloutId }), { method: "GET" });
+  const [res, updates] = await Promise.all([
+    request(fill(API.callout, { calloutId }), { method: "GET" }),
+    loadUpdates(calloutId),
+  ]);
   if (!res.ok) return { ok: false, status: res.status, error: res.error || null };
-  const existing = summarizeCallout(res.data);
-  return existing ? { ok: true, existing } : { ok: false, error: "No callout in response" };
+  const callout = summarizeCallout(res.data);
+  if (!callout) return { ok: false, error: "No callout in response" };
+  return { ok: true, existing: { id: callout.id, first: callout.first, ...updates } };
 }
 
 export async function calloutState(mint) {
@@ -66,8 +104,8 @@ export async function calloutState(mint) {
     const type = d.reason?.type || "INELIGIBLE";
     let existing = type === "EXISTING_CALLOUT" ? summarizeCallout(d.reason.existingCallout) : null;
     if (existing) {
-      const live = await getCallout(existing.calloutId);
-      if (live.ok) existing = { ...existing, ...live.existing, thesis: existing.thesis || live.existing.thesis };
+      const live = await getCallout(existing.id);
+      if (live.ok) existing = { ...existing, ...live.existing };
     }
     return { ok: true, eligible: false, reasonType: type, existing };
   }
@@ -101,7 +139,7 @@ async function postUpdate(existing, content, image) {
       error: "You already called this coin out. Type a message to post an update.",
     };
   }
-  const url = fill(API.replies, { calloutId: existing.calloutId });
+  const url = fill(API.replies, { calloutId: existing.id });
   let res;
   if (image) {
     res = await pumpCall(url, { method: "POST", body: withFile({ content: text }, image) });
@@ -122,7 +160,7 @@ async function postUpdate(existing, content, image) {
     data: res.data,
     error: res.error || null,
     via: res.via,
-    existing: { ...existing, updateCount: existing.updateCount + (res.ok ? 1 : 0) },
+    existing,
   };
 }
 

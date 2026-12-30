@@ -21,7 +21,9 @@ const state = {
   /** Last sign-in answer per site, so switching tabs never shows the other site's account. */
   auth: { pump: null, fomo: null },
   busy: false,
+  /** Your posts on this coin, per site. Shape: see summarizeCallout. */
   existing: null,
+  fomoExisting: null,
   ineligible: null,
   statsTimer: null,
   detectFailed: false,
@@ -45,7 +47,6 @@ async function boot() {
     onDiagnose: runDiagnosis,
     onDestChange: () => {
       overlay.setStatus("", "");
-      overlay.resetStats();
       overlay.render(state);
       overlay.renderAuth(state.auth[overlay.getDest()], overlay.getDest());
       syncStatsPoll();
@@ -109,7 +110,6 @@ function onContextLost() {
   state.ineligible = null;
   clearTimeout(scanTimer);
   stopStatsPoll();
-  overlay.resetStats();
   overlay.render(state);
   overlay.setStatus("The extension was reloaded. Refresh this page to keep using it.", "err");
 }
@@ -139,7 +139,6 @@ function onRouteChange() {
     state.rejected.clear();
     resolveAttempts = 0;
     overlay.setAttachment(null);
-    overlay.resetStats();
     stopStatsPoll();
   }
   state.pair = pair;
@@ -175,7 +174,6 @@ async function tryAdopt(candidate, source, { verified = false, hint = null } = {
   state.existing = null;
   state.fomoExisting = null;
   state.ineligible = null;
-  overlay.resetStats();
   stopStatsPoll();
   overlay.render(state);
   overlay.setStatus("", "");
@@ -184,7 +182,7 @@ async function tryAdopt(candidate, source, { verified = false, hint = null } = {
   return true;
 }
 
-/** Your latest fomo thesis on this coin, so its likes and views can show. */
+/** Your fomo theses on this coin, so their likes and views can show. */
 async function refreshFomoState() {
   const mint = state.mint;
   if (!mint) return;
@@ -255,33 +253,36 @@ function syncStatsPoll() {
     syncFomoStatsPoll();
     return;
   }
-  const id = state.existing?.calloutId;
+  const id = state.existing?.id;
   if (!id) return;
   overlay.setLive(true);
   const tick = async () => {
     if (document.hidden || !overlay.isOpen()) return;
-    if (state.existing?.calloutId !== id) return;
+    if (state.existing?.id !== id) return;
     const res = await send({ type: "GET_CALLOUT", calloutId: id });
     if (!res.ok || !res.existing) return;
-    if (state.existing?.calloutId !== id) return;
+    if (state.existing?.id !== id) return;
     state.existing = { ...state.existing, ...res.existing };
-    overlay.renderStats(state.existing);
+    overlay.render(state);
   };
   state.statsTimer = setInterval(tick, STATS_POLL_MS);
   tick();
 }
 
 function syncFomoStatsPoll() {
-  const id = state.fomoExisting?.thesisId;
+  const id = state.fomoExisting?.id;
   if (!id) return;
   overlay.setLive(true);
   const tick = async () => {
     if (document.hidden || !overlay.isOpen()) return;
-    if (state.fomoExisting?.thesisId !== id || overlay.getDest() !== "fomo") return;
-    const res = await send({ type: "FOMO_THESIS_STATS", thesisId: id });
-    if (!res.ok || state.fomoExisting?.thesisId !== id || overlay.getDest() !== "fomo") return;
-    state.fomoExisting = { ...state.fomoExisting, likes: res.likes, views: res.views };
-    overlay.renderStats(state.fomoExisting);
+    if (state.fomoExisting?.id !== id || overlay.getDest() !== "fomo") return;
+    const { first, latest } = state.fomoExisting;
+    const res = await send({ type: "FOMO_THESIS_STATS", ids: [first, latest].filter(Boolean).map((p) => p.id) });
+    if (!res.ok || state.fomoExisting?.id !== id || overlay.getDest() !== "fomo") return;
+    for (const post of [state.fomoExisting.first, state.fomoExisting.latest]) {
+      if (post && res.stats[post.id]) post.stats = res.stats[post.id];
+    }
+    overlay.render(state);
   };
   state.statsTimer = setInterval(tick, STATS_POLL_MS);
   tick();
@@ -426,6 +427,7 @@ async function submitCallout() {
       "ok",
     );
     overlay.clearComposer();
+    refreshCalloutState();
     return;
   }
   if (!res.status && res.error && res.kind === "update") {

@@ -19,9 +19,12 @@ export class Overlay {
     this.onDestChange = onDestChange;
     /** Where "Call out" posts: "pump" (pump.fun callout) or "fomo" (fomo.family thesis). */
     this.dest = "pump";
+    /** Which of your posts the card shows once there's an update: "first" or "latest". */
+    this.view = "latest";
     this.ui = null;
     this.image = null;
-    this.lastStats = null;
+    /** Id and stats of the post last drawn, so stats that went up since can be highlighted. */
+    this.lastDrawn = null;
     this.coinImageKey = null;
     this.coinImageQueue = [];
   }
@@ -60,6 +63,8 @@ export class Overlay {
       existingHead: q("[data-existing-head]"),
       existingBody: q("[data-existing-body]"),
       more: q("[data-more]"),
+      views: q("[data-views]"),
+      viewButtons: [...shadow.querySelectorAll("[data-view-btn]")],
       stats: q("[data-stats]"),
       live: q("[data-live]"),
       stat: {
@@ -232,39 +237,17 @@ export class Overlay {
     this.#renderButton(state);
   }
 
-  renderStats(existing) {
-    if (!this.ui) return;
-    if (!existing?.calloutId && !existing?.thesisId) {
-      this.ui.stats.hidden = true;
-      return;
+  #renderStats(post) {
+    this.ui.stats.hidden = !post;
+    if (!post) return;
+    const prev = this.lastDrawn?.id === post.id ? this.lastDrawn.stats : {};
+    for (const [key, el] of Object.entries(this.ui.stat)) {
+      const value = post.stats[key];
+      el.parentElement.hidden = value === undefined;
+      el.textContent = fmtStat(value);
+      el.parentElement.classList.toggle("up", value > prev[key]);
     }
-    this.ui.stats.hidden = false;
-    // fomo only counts likes and views on a thesis.
-    const fomo = this.dest === "fomo";
-    for (const key of ["replies", "shares", "quotes"]) {
-      this.ui.stat[key].parentElement.hidden = fomo;
-    }
-    const next = {
-      likes: existing.likes ?? 0,
-      views: existing.views ?? 0,
-      replies: existing.replies ?? 0,
-      shares: existing.shares ?? 0,
-      quotes: existing.quotes ?? 0,
-    };
-    const prev = this.lastStats;
-    for (const key of Object.keys(next)) {
-      const el = this.ui.stat[key];
-      if (!el) continue;
-      el.textContent = fmtStat(next[key]);
-      el.parentElement.classList.toggle("up", !!(prev && next[key] > (prev[key] ?? 0)));
-    }
-    this.lastStats = next;
-
-    this.ui.existingHead.textContent = existingHeadline(existing, this.dest);
-  }
-
-  resetStats() {
-    this.lastStats = null;
+    this.lastDrawn = { id: post.id, stats: post.stats };
   }
 
   setAttachment(file) {
@@ -350,14 +333,20 @@ export class Overlay {
   #renderExisting(state) {
     const { ui } = this;
     const fomo = this.dest === "fomo";
-    const post = fomo ? state.fomoExisting : state.existing;
+    const existing = fomo ? state.fomoExisting : state.existing;
+    const post = existing && (existing[this.view] || existing.latest || existing.first);
     // Pump's eligibility doesn't apply on fomo.
     const blocked = !fomo && !post && state.ineligible;
     let body = "";
-    if (post) body = post.thesis || "(no text)";
+    if (post) body = post.text || "(no text)";
     else if (blocked) body = `Not eligible to call this coin out (${state.ineligible}).`;
     ui.existing.hidden = !body;
-    ui.existingHead.hidden = !post;
+    ui.existingHead.parentElement.hidden = !post;
+    if (post) ui.existingHead.textContent = headline(existing, post, this.dest);
+    ui.views.hidden = !(existing?.first && existing.latest);
+    for (const button of ui.viewButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.viewBtn === this.view));
+    }
     if (ui.existingBody.textContent !== body) {
       ui.existingBody.textContent = body;
       ui.existingBody.classList.remove("expanded");
@@ -365,7 +354,7 @@ export class Overlay {
     this.#syncMore();
     if (post) ui.msg.placeholder = `Post an update to your ${fomo ? "thesis" : "callout"}...`;
     else ui.msg.placeholder = fomo ? "Why are you in this?" : "Why are you calling this out?";
-    this.renderStats(post);
+    this.#renderStats(post);
   }
 
   /** "Show more" only when the post is cut off. Needs layout, so it reruns when the overlay opens. */
@@ -398,6 +387,13 @@ export class Overlay {
     window.addEventListener("resize", () => {
       if (this.isOpen()) this.#center();
     });
+    for (const button of ui.viewButtons) {
+      button.addEventListener("click", () => {
+        this.view = button.dataset.viewBtn;
+        chrome.storage.local.set({ postView: this.view });
+        this.#renderExisting(this.lastState);
+      });
+    }
     ui.more.addEventListener("click", () => {
       ui.existingBody.classList.toggle("expanded");
       this.#syncMore();
@@ -489,15 +485,17 @@ export class Overlay {
   }
 
   async #restorePrefs() {
-    const prefs = await chrome.storage.local.get(["defaultMessage", "calloutDest"]);
+    const prefs = await chrome.storage.local.get(["defaultMessage", "calloutDest", "postView"]);
+    if (prefs.postView) this.view = prefs.postView;
     this.#setDest(prefs.calloutDest, false);
     if (prefs.defaultMessage) chrome.storage.local.set({ defaultMessage: "" });
   }
 }
 
-function existingHeadline(e, dest = "pump") {
-  const updates = e.updateCount ? ` \u00b7 ${e.updateCount} update${e.updateCount === 1 ? "" : "s"}` : "";
-  return `Your ${dest === "fomo" ? "thesis" : "callout"} ${timeAgo(e.createdAt)}${updates}`;
+function headline({ latest, updateCount }, post, dest) {
+  const noun = post === latest ? "update" : dest === "fomo" ? "thesis" : "callout";
+  const updates = updateCount ? ` \u00b7 ${updateCount} update${updateCount === 1 ? "" : "s"}` : "";
+  return `Your ${noun} ${timeAgo(post.createdAt)}${updates}`;
 }
 
 const CLOSE_ICON =
@@ -561,12 +559,16 @@ function panelHtml() {
             <div class="apc-existing" data-existing hidden>
               <div class="apc-existing-top">
                 <span class="apc-existing-head" data-existing-head></span>
-                <span class="apc-live" data-live title="Updates every 3s">Live</span>
+                <div class="apc-views" data-views role="group" aria-label="Which post to show" hidden>
+                  <button type="button" data-view-btn="first" aria-pressed="false">First</button>
+                  <button type="button" data-view-btn="latest" aria-pressed="true">Latest</button>
+                </div>
               </div>
               <div class="apc-existing-body" data-existing-body></div>
               <button type="button" class="apc-more" data-more hidden>Show more</button>
               <div class="apc-stats" data-stats hidden>
                 ${stats}
+                <span class="apc-live" data-live title="Updates every 3s">Live</span>
               </div>
             </div>
             <details class="apc-manual">

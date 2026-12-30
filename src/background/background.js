@@ -52,7 +52,7 @@ async function handleMessage(msg, sender) {
     case "FOMO_THESIS_STATE":
       return fomoThesisState(msg.mint);
     case "FOMO_THESIS_STATS":
-      return fomoThesisStats(msg.thesisId);
+      return fomoThesisStats(msg.ids);
     case "DIAGNOSE_POSITION":
       return diagnosePosition(msg.mint);
     default:

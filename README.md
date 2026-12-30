@@ -14,7 +14,7 @@ On `axiom.trade/meme/*` and `axiom.trade/token/*` it adds a **Callout** button n
 
 1. Finds the coin's mint from the address in the URL (DexScreener first; on `/meme/` pages the page DOM is a last resort).
 2. Lets you pick where to post with the **pump.fun / fomo** tabs. The choice is remembered.
-3. Shows your callout or thesis on that coin, if you have one, with live stats.
+3. Shows your callout or thesis on that coin, if you have one, with live stats. Once you've posted an update, **First** / **Latest** switches the card between your first post and your newest one, each with its own stats.
 4. Posts a new one, or an update.
 
 |            | pump.fun                               | fomo                                                                                   |
@@ -74,6 +74,7 @@ pump.fun and fomo reject `Origin: chrome-extension://...`. The service worker in
 - Create: `POST /callout/create` with `{ coinMint, thesis, version: 2 }`.
 - Update: `POST /callout/{id}/replies` with `{ content }`.
 - Who you are: `GET /auth/my-profile`, then `GET /users/{address}` for the username.
+- Your callout and updates: `GET /callout/{id}` and `GET /callout/{id}/replies?filter=AUTHOR_ONLY`.
 - A `409 DUPLICATE_CALLOUT` is treated as an update.
 
 **fomo** (`prod-api.fomo.family`)
@@ -81,7 +82,7 @@ pump.fun and fomo reject `Origin: chrome-extension://...`. The service worker in
 - Who you are: `GET /v2/users/current`.
 - Your trade on the coin: `GET /trades?userId&tokenAddress&networkId`. An open trade wins, otherwise the latest closed one.
 - Post: `POST /trades/comment` with `{ tradeId, comment, visibility: "public" }`.
-- Stats: `GET /trades/{id}/comments` and `POST /engagement/thesisViewCounts`.
+- Your theses and stats: `GET /trades/{id}/comments` (paged with `lastCommentId`) and `POST /engagement/thesisViewCounts`.
 
 ## Layout
 
