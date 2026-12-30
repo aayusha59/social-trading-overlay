@@ -2,7 +2,7 @@
  * Posting a thesis on fomo.family. fomo attaches a thesis to the user's trade on a
  * coin, so this looks up that trade first. Routes match the fomo.family web client.
  */
-import { BASE58_FULL, FOMO_API, FOMO_MAX_THESIS_LEN, FOMO_SOLANA_NETWORK } from "../shared/constants.js";
+import { BASE58_FULL, FOMO_API, FOMO_SOLANA_NETWORK } from "../shared/constants.js";
 import { fomoCall } from "./transport.js";
 
 const HEADERS = { "content-type": "application/json", "x-supported-chains": String(FOMO_SOLANA_NETWORK) };
@@ -115,9 +115,6 @@ export async function postFomoThesis(mint, content) {
   if (!BASE58_FULL.test(mint || "")) return { ok: false, error: "Invalid mint address" };
   const text = (content || "").trim();
   if (!text) return { ok: false, error: "Type your thesis first." };
-  if (text.length > FOMO_MAX_THESIS_LEN) {
-    return { ok: false, error: `fomo takes up to ${FOMO_MAX_THESIS_LEN} characters; this is ${text.length}.` };
-  }
 
   const auth = await fomoAuth({ createTab: true });
   if (!auth.loggedIn) {

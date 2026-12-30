@@ -1,10 +1,9 @@
 import {
-  FOMO_MAX_THESIS_LEN,
   MAX_IMAGE_BYTES,
-  MAX_MESSAGE_LEN,
   OVERLAY_HOST_ID,
   PUMP_COIN_IMAGE,
   QUICK_EMOJIS,
+  TEXT_LIMIT,
 } from "../shared/constants.js";
 import { fmtBytes, fmtStat, fmtUsd, shortAddr, timeAgo } from "../shared/format.js";
 
@@ -125,12 +124,11 @@ export class Overlay {
     return this.dest;
   }
 
-  #maxLen() {
-    return this.dest === "fomo" ? FOMO_MAX_THESIS_LEN : MAX_MESSAGE_LEN;
-  }
-
   #updateCount() {
-    this.ui.count.textContent = `${this.ui.msg.value.length}/${this.#maxLen()}`;
+    const length = this.ui.msg.value.trim().length;
+    const limit = TEXT_LIMIT[this.dest];
+    this.ui.count.textContent = `${length}/${limit}`;
+    this.ui.count.classList.toggle("over", length > limit);
   }
 
   #setDest(dest, save) {
@@ -140,7 +138,6 @@ export class Overlay {
     for (const button of ui.destButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.destBtn === this.dest));
     }
-    ui.msg.maxLength = this.#maxLen();
     this.#updateCount();
     // fomo doesn't take images yet, and the hidden-callout check is pump-only.
     ui.attachBtn.hidden = fomo;
@@ -484,7 +481,6 @@ export class Overlay {
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? el.value.length;
     const next = el.value.slice(0, start) + text + el.value.slice(end);
-    if (next.length > this.#maxLen()) return;
     el.value = next;
     const pos = start + text.length;
     el.setSelectionRange(pos, pos);
@@ -545,10 +541,10 @@ function panelHtml() {
             </div>
             <div class="apc-field-head">
               <label for="apc-msg" data-msg-label>Callout</label>
-              <span class="apc-count" data-count>0/${MAX_MESSAGE_LEN}</span>
+              <span class="apc-count" data-count></span>
             </div>
             <div class="apc-composer">
-              <textarea id="apc-msg" data-msg placeholder="Why are you calling this out?" maxlength="${MAX_MESSAGE_LEN}"></textarea>
+              <textarea id="apc-msg" data-msg placeholder="Why are you calling this out?"></textarea>
               <div class="apc-attach" data-attach hidden>
                 <img data-attach-img alt="">
                 <span class="apc-attach-name" data-attach-name></span>
