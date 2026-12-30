@@ -1,11 +1,12 @@
 /**
  * Content-script entry for axiom.trade coin pages (/meme/* and /token/*).
- * Detects the coin mint, mounts the overlay, and talks to the service worker.
+ * Detects the coin mint, puts the Callout button in Axiom's header, and talks to the service worker.
  */
 import { BASE58_FULL, MAX_MESSAGE_LEN, STATS_POLL_MS } from "../shared/constants.js";
 import { shortAddr } from "../shared/format.js";
 import { send } from "../shared/messaging.js";
 import { canScanPage, detectMintFromDom, pairFromUrl } from "./detect.js";
+import { Launcher, readAxiomTheme } from "./launcher.js";
 import { Overlay } from "./overlay.js";
 
 const state = {
@@ -17,7 +18,8 @@ const state = {
   /** True only after DexScreener (or the URL itself) confirmed the mint for this pair. */
   mintVerified: false,
   rejected: new Set(),
-  auth: null,
+  /** Last sign-in answer per site, so switching tabs never shows the other site's account. */
+  auth: { pump: null, fomo: null },
   busy: false,
   existing: null,
   ineligible: null,
@@ -45,6 +47,7 @@ async function boot() {
       overlay.setStatus("", "");
       overlay.resetStats();
       overlay.render(state);
+      overlay.renderAuth(state.auth[overlay.getDest()], overlay.getDest());
       syncStatsPoll();
       refreshAuth();
       if (overlay.getDest() === "fomo") refreshFomoState();
@@ -54,7 +57,13 @@ async function boot() {
   onRouteChange();
   refreshAuth();
 
-  new MutationObserver(scheduleScan).observe(document.body, {
+  const launcher = new Launcher(openOverlay);
+  launcher.place(!!state.pair);
+
+  new MutationObserver(() => {
+    launcher.restore(!!state.pair);
+    scheduleScan();
+  }).observe(document.body, {
     childList: true,
     subtree: true,
     characterData: true,
@@ -70,8 +79,8 @@ async function boot() {
     if (location.href !== lastHref) {
       lastHref = location.href;
       onRouteChange();
-      return;
     }
+    launcher.place(!!state.pair);
     if (state.pair && !state.mintVerified && !state.resolving && resolveAttempts < MAX_RESOLVE_ATTEMPTS) {
       resolveMint();
     }
@@ -81,6 +90,14 @@ async function boot() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && (state.existing || state.fomoExisting)) syncStatsPoll();
   });
+}
+
+function openOverlay() {
+  overlay.open(readAxiomTheme());
+  if (state.contextLost) return;
+  // Sign-in and stats can be stale: neither is kept up to date while the overlay is closed.
+  refreshAuth();
+  syncStatsPoll();
 }
 
 function onContextLost() {
@@ -161,13 +178,13 @@ async function tryAdopt(candidate, source, { verified = false, hint = null } = {
   overlay.resetStats();
   stopStatsPoll();
   overlay.render(state);
-  overlay.setStatus(`Detected via ${source}`, "");
+  overlay.setStatus("", "");
   refreshCalloutState();
   if (overlay.getDest() === "fomo") refreshFomoState();
   return true;
 }
 
-/** Your latest Fomo thesis on this coin, so its likes and views can show. */
+/** Your latest fomo thesis on this coin, so its likes and views can show. */
 async function refreshFomoState() {
   const mint = state.mint;
   if (!mint) return;
@@ -242,7 +259,7 @@ function syncStatsPoll() {
   if (!id) return;
   overlay.setLive(true);
   const tick = async () => {
-    if (document.hidden) return;
+    if (document.hidden || !overlay.isOpen()) return;
     if (state.existing?.calloutId !== id) return;
     const res = await send({ type: "GET_CALLOUT", calloutId: id });
     if (!res.ok || !res.existing) return;
@@ -259,7 +276,7 @@ function syncFomoStatsPoll() {
   if (!id) return;
   overlay.setLive(true);
   const tick = async () => {
-    if (document.hidden) return;
+    if (document.hidden || !overlay.isOpen()) return;
     if (state.fomoExisting?.thesisId !== id || overlay.getDest() !== "fomo") return;
     const res = await send({ type: "FOMO_THESIS_STATS", thesisId: id });
     if (!res.ok || state.fomoExisting?.thesisId !== id || overlay.getDest() !== "fomo") return;
@@ -273,8 +290,8 @@ function syncFomoStatsPoll() {
 async function refreshAuth() {
   const dest = overlay.getDest();
   const res = await send({ type: dest === "fomo" ? "FOMO_AUTH" : "AUTH_STATUS" });
+  state.auth[dest] = res;
   if (overlay.getDest() !== dest) return;
-  state.auth = res;
   overlay.renderAuth(res, dest);
 }
 
@@ -288,7 +305,7 @@ async function submitThesis() {
   }
   state.busy = true;
   overlay.render(state);
-  overlay.setStatus("Posting thesis to Fomo...", "");
+  overlay.setStatus("Posting thesis to fomo...", "");
 
   const mint = state.mint;
   const res = await send({ type: "FOMO_THESIS", mint, content });
@@ -298,12 +315,12 @@ async function submitThesis() {
 
   if (res.ok) {
     const name = state.coin ? state.coin.symbol : shortAddr(mint);
-    overlay.setStatus(`Thesis posted to Fomo for ${name} (${res.via}).`, "ok");
+    overlay.setStatus(`Thesis posted to fomo for ${name}.`, "ok");
     overlay.clearComposer();
     refreshFomoState();
     return;
   }
-  overlay.setStatus(res.error || "Fomo request failed.", "err", res.data || null);
+  overlay.setStatus(res.error || "fomo request failed.", "err", res.data || null);
 }
 
 async function useManual(value) {
@@ -401,8 +418,8 @@ async function submitCallout() {
     const withImg = image ? " with image" : "";
     overlay.setStatus(
       res.kind === "update"
-        ? `Update${withImg} posted to your ${name} callout (${res.via}).`
-        : `Callout${withImg} posted for ${name} (${res.via}).`,
+        ? `Update${withImg} posted to your ${name} callout.`
+        : `Callout${withImg} posted for ${name}.`,
       "ok",
     );
     overlay.clearComposer();

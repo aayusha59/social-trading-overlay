@@ -1,5 +1,5 @@
 /**
- * Posting a thesis on fomo.family. Fomo attaches a thesis to the user's trade on a
+ * Posting a thesis on fomo.family. fomo attaches a thesis to the user's trade on a
  * coin, so this looks up that trade first. Routes match the fomo.family web client.
  */
 import { BASE58_FULL, FOMO_API, FOMO_MAX_THESIS_LEN, FOMO_SOLANA_NETWORK } from "../shared/constants.js";
@@ -8,13 +8,13 @@ import { fomoCall } from "./transport.js";
 const HEADERS = { "content-type": "application/json", "x-supported-chains": String(FOMO_SOLANA_NETWORK) };
 
 const ERRORS = {
-  ERR_TRADE_COMMENT_NOT_APPROPRIATE: "Fomo's moderation turned that thesis down. Reword it and try again.",
-  ERR_USER_CONTENT_NOT_APPROPRIATE: "Fomo's moderation turned that thesis down. Reword it and try again.",
-  ERR_TRADE_COMMENT_RATE_LIMITED: "Fomo says you're posting too fast. Wait a bit, then retry.",
-  ERR_TRADE_CLOSED_TOO_LONG_AGO: "You sold this more than 3 hours ago, so Fomo won't take a thesis on it.",
+  ERR_TRADE_COMMENT_NOT_APPROPRIATE: "fomo's moderation turned that thesis down. Reword it and try again.",
+  ERR_USER_CONTENT_NOT_APPROPRIATE: "fomo's moderation turned that thesis down. Reword it and try again.",
+  ERR_TRADE_COMMENT_RATE_LIMITED: "fomo says you're posting too fast. Wait a bit, then retry.",
+  ERR_TRADE_CLOSED_TOO_LONG_AGO: "You sold this more than 3 hours ago, so fomo won't take a thesis on it.",
 };
 
-/** Fomo wraps every reply as { success, statusCode, responseObject, errorCode, message }. */
+/** fomo wraps every reply as { success, statusCode, responseObject, errorCode, message }. */
 async function fomoApi(path, init, opts) {
   const res = await fomoCall(`${FOMO_API}${path}`, { ...init, headers: { ...HEADERS, ...(init.headers || {}) } }, opts);
   const body = res.data && typeof res.data === "object" ? res.data : null;
@@ -60,7 +60,7 @@ async function findTrade(userId, mint, createTab) {
   return { ok: true, tradeId: firstTradeId(list.activeTrades) || firstTradeId(list.closedTrades) };
 }
 
-/** Likes and views for one thesis, the way Fomo's own feed refreshes them. */
+/** Likes and views for one thesis, the way fomo's own feed refreshes them. */
 async function thesisCounts(thesisId) {
   const res = await fomoApi("/engagement/thesisViewCounts", {
     method: "POST",
@@ -116,7 +116,7 @@ export async function postFomoThesis(mint, content) {
   const text = (content || "").trim();
   if (!text) return { ok: false, error: "Type your thesis first." };
   if (text.length > FOMO_MAX_THESIS_LEN) {
-    return { ok: false, error: `Fomo takes up to ${FOMO_MAX_THESIS_LEN} characters; this is ${text.length}.` };
+    return { ok: false, error: `fomo takes up to ${FOMO_MAX_THESIS_LEN} characters; this is ${text.length}.` };
   }
 
   const auth = await fomoAuth({ createTab: true });
@@ -126,12 +126,12 @@ export async function postFomoThesis(mint, content) {
 
   const trade = await findTrade(auth.user.id, mint, true);
   if (!trade.ok) {
-    return { ok: false, status: trade.status, error: `Couldn't load your Fomo trades (${trade.status}).`, data: trade.body };
+    return { ok: false, status: trade.status, error: `Couldn't load your fomo trades (${trade.status}).`, data: trade.body };
   }
-  // Fomo takes a thesis on an open trade, or for 3 hours after selling.
+  // fomo takes a thesis on an open trade, or for 3 hours after selling.
   const { tradeId } = trade;
   if (!tradeId) {
-    return { ok: false, error: "Fomo doesn't show a trade on this coin for your wallet yet, so there's nothing to attach a thesis to." };
+    return { ok: false, error: "fomo doesn't show a trade on this coin for your wallet yet, so there's nothing to attach a thesis to." };
   }
 
   const res = await fomoApi(
@@ -143,7 +143,7 @@ export async function postFomoThesis(mint, content) {
   return {
     ok: false,
     status: res.status,
-    error: ERRORS[res.errorCode] || `Fomo returned ${res.status}${res.errorCode ? ` (${res.errorCode})` : ""}.`,
+    error: ERRORS[res.errorCode] || `fomo returned ${res.status}${res.errorCode ? ` (${res.errorCode})` : ""}.`,
     data: res.body,
   };
 }

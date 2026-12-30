@@ -29,23 +29,18 @@ h1 {
   border-top: 1px solid #262b33;
 }
 
-.badge {
-  min-width: 44px;
-  text-align: center;
-  padding: 2px 6px;
-  border-radius: 6px;
-  font-size: 10px;
-  font-weight: 700;
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 88px;
+  font-weight: 600;
 }
 
-.badge.pump {
-  background: #4ade80;
-  color: #06110a;
-}
-
-.badge.fomo {
-  background: #a78bfa;
-  color: #140b2e;
+.name img {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
 }
 
 .site-status {
@@ -64,10 +59,6 @@ h1 {
   color: #4ade80;
 }
 
-.err {
-  color: #f87171;
-}
-
 button {
   background: #1c222b;
   color: #e6e8eb;
@@ -80,15 +71,4 @@ button {
 
 button:hover {
   border-color: #3b4452;
-}
-
-button.wide {
-  width: 100%;
-  margin-top: 4px;
-}
-
-#status {
-  min-height: 16px;
-  margin-top: 6px;
-  font-size: 12px;
 }

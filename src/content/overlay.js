@@ -9,7 +9,7 @@ import {
 import { fmtBytes, fmtStat, fmtUsd, shortAddr, timeAgo } from "../shared/format.js";
 
 /**
- * Shadow DOM overlay on the trading-terminal page.
+ * The callout composer: a modal dialog in a shadow root, over the live Axiom page.
  * Coin/auth/callout state is owned by the boot script; this module owns the DOM.
  */
 export class Overlay {
@@ -30,7 +30,6 @@ export class Overlay {
   async mount() {
     const host = document.createElement("div");
     host.id = OVERLAY_HOST_ID;
-    host.style.cssText = "position:fixed;z-index:2147483647;right:16px;bottom:16px;";
     const shadow = host.attachShadow({ mode: "open" });
 
     const style = document.createElement("style");
@@ -49,17 +48,19 @@ export class Overlay {
     const q = (sel) => shadow.querySelector(sel);
     this.ui = {
       host,
-      panel: q(".apc-panel"),
-      header: q("[data-drag]"),
+      dialog: q("dialog"),
       destButtons: [...shadow.querySelectorAll("[data-dest-btn]")],
       auth: q("[data-auth]"),
-      collapse: q("[data-collapse]"),
-      title: q(".apc-title"),
+      close: q("[data-close]"),
       img: q("[data-img]"),
       symbol: q("[data-symbol]"),
+      mcap: q("[data-mcap]"),
       ca: q("[data-ca]"),
       copy: q("[data-copy]"),
       existing: q("[data-existing]"),
+      existingHead: q("[data-existing-head]"),
+      existingBody: q("[data-existing-body]"),
+      more: q("[data-more]"),
       stats: q("[data-stats]"),
       live: q("[data-live]"),
       stat: {
@@ -70,6 +71,7 @@ export class Overlay {
         quotes: q('[data-stat="quotes"] em'),
       },
       msg: q("[data-msg]"),
+      msgLabel: q("[data-msg-label]"),
       attach: q("[data-attach]"),
       attachImg: q("[data-attach-img]"),
       attachName: q("[data-attach-name]"),
@@ -87,8 +89,32 @@ export class Overlay {
     };
 
     this.#bind();
-    this.#setupDrag();
     await this.#restorePrefs();
+  }
+
+  isOpen() {
+    return !!this.ui?.dialog.open;
+  }
+
+  /** Opens over the page with Axiom's current colors. Closing keeps the draft. */
+  open(theme) {
+    if (!this.ui || this.isOpen()) return;
+    for (const [name, value] of Object.entries(theme)) this.ui.host.style.setProperty(name, value);
+    this.ui.dialog.showModal();
+    this.#syncMore();
+    this.#center();
+    this.focusMessage();
+  }
+
+  /**
+   * Centers once, on open and on window resize, then the top edge stays put. Centering in
+   * CSS would move the text box and buttons every time the content changed height.
+   */
+  #center() {
+    const { dialog } = this.ui;
+    dialog.style.removeProperty("--top");
+    const top = (window.innerHeight - dialog.offsetHeight) / 2;
+    dialog.style.setProperty("--top", `${Math.max(16, Math.round(top))}px`);
   }
 
   getMessage() {
@@ -116,14 +142,14 @@ export class Overlay {
     }
     ui.msg.maxLength = this.#maxLen();
     this.#updateCount();
-    // Fomo doesn't take images yet, and the hidden-callout check is pump-only.
+    // fomo doesn't take images yet, and the hidden-callout check is pump-only.
     ui.attachBtn.hidden = fomo;
     if (fomo) this.setAttachment(null);
     ui.diagnose.hidden = fomo;
     // On fomo it's a thesis, not a callout. The saved choice can load after the first
     // render, so redraw the labels here instead of waiting for the next one.
-    ui.title.textContent = fomo ? "Thesis" : "Callout";
-    ui.panel.dataset.dest = this.dest;
+    ui.msgLabel.textContent = fomo ? "Thesis" : "Callout";
+    ui.dialog.dataset.dest = this.dest;
     const state = this.lastState || {};
     this.#renderExisting(state);
     this.#renderButton(state);
@@ -174,12 +200,19 @@ export class Overlay {
     }
   }
 
+  /** `res` is null until that site has answered. */
   renderAuth(res, dest = "pump") {
     if (!this.ui) return;
+    if (!res) {
+      this.ui.auth.className = "apc-auth";
+      this.ui.auth.textContent = "Checking...";
+      this.ui.auth.title = "";
+      return;
+    }
     const site = dest === "fomo" ? "fomo.family" : "pump.fun";
     if (res.ok && res.loggedIn) {
       this.ui.auth.className = "apc-auth ok";
-      this.ui.auth.textContent = "signed in";
+      this.ui.auth.textContent = res.user.username ? `@${res.user.username}` : "Signed in";
       this.ui.auth.title = `Signed in to ${site}${res.user.username ? ` as @${res.user.username}` : ""} (${res.via})`;
       return;
     }
@@ -189,7 +222,7 @@ export class Overlay {
     a.href = `https://${site}/`;
     a.target = "_blank";
     a.rel = "noopener";
-    a.textContent = `sign in to ${dest === "fomo" ? "fomo" : "pump.fun"}`;
+    a.textContent = `Sign in to ${dest === "fomo" ? "fomo" : "pump.fun"}`;
     this.ui.auth.appendChild(a);
     this.ui.auth.title = res.error || `${site} returned ${res.status}`;
   }
@@ -209,7 +242,7 @@ export class Overlay {
       return;
     }
     this.ui.stats.hidden = false;
-    // Fomo only counts likes and views on a thesis.
+    // fomo only counts likes and views on a thesis.
     const fomo = this.dest === "fomo";
     for (const key of ["replies", "shares", "quotes"]) {
       this.ui.stat[key].parentElement.hidden = fomo;
@@ -230,10 +263,7 @@ export class Overlay {
     }
     this.lastStats = next;
 
-    const head = this.ui.existing.querySelector(".apc-existing-head");
-    if (head) {
-      head.textContent = existingHeadline(existing, this.dest);
-    }
+    this.ui.existingHead.textContent = existingHeadline(existing, this.dest);
   }
 
   resetStats() {
@@ -243,7 +273,7 @@ export class Overlay {
   setAttachment(file) {
     if (!this.ui) return;
     if (file && this.dest === "fomo") {
-      this.setStatus("Fomo doesn't take images yet. Switch to PUMP to attach one.", "err");
+      this.setStatus("fomo doesn't take images yet. Switch to pump.fun to attach one.", "err");
       return;
     }
     if (!file) {
@@ -295,8 +325,10 @@ export class Overlay {
       ui.symbol.replaceChildren(label);
       const small = document.createElement("small");
       const extraName = state.coin.name && state.coin.name !== label ? state.coin.name : "";
-      small.textContent = [extraName, fmtUsd(state.coin.marketCapUsd)].filter(Boolean).join(" \u00b7 ");
+      small.textContent = extraName;
       ui.symbol.appendChild(small);
+      ui.mcap.textContent = fmtUsd(state.coin.marketCapUsd);
+      ui.mcap.parentElement.hidden = !ui.mcap.textContent;
       ui.ca.textContent = shortAddr(state.mint);
       ui.copy.hidden = false;
       ui.copy.dataset.mint = state.mint || "";
@@ -305,6 +337,7 @@ export class Overlay {
     this.coinImageKey = null;
     this.coinImageQueue = [];
     ui.img.src = "";
+    ui.mcap.parentElement.hidden = true;
     ui.symbol.textContent = state.contextLost
       ? "Refresh this page"
       : state.pair
@@ -319,54 +352,31 @@ export class Overlay {
 
   #renderExisting(state) {
     const { ui } = this;
-    if (this.dest === "fomo") {
-      // Pump's callout and eligibility don't apply; show your latest Fomo thesis instead.
-      const thesis = state.fomoExisting;
-      if (thesis) {
-        ui.existing.hidden = false;
-        ui.existing.replaceChildren();
-        const head = document.createElement("div");
-        head.className = "apc-existing-head";
-        head.textContent = existingHeadline(thesis, "fomo");
-        const body = document.createElement("div");
-        body.className = "apc-existing-body";
-        body.textContent = thesis.thesis || "(no text)";
-        ui.existing.append(head, body);
-        ui.msg.placeholder = "Post an update to your thesis...";
-        this.renderStats(thesis);
-        return;
-      }
-      ui.existing.hidden = true;
-      ui.existing.textContent = "";
-      ui.msg.placeholder = "Why are you in this?";
-      this.renderStats(null);
-      return;
+    const fomo = this.dest === "fomo";
+    const post = fomo ? state.fomoExisting : state.existing;
+    // Pump's eligibility doesn't apply on fomo.
+    const blocked = !fomo && !post && state.ineligible;
+    let body = "";
+    if (post) body = post.thesis || "(no text)";
+    else if (blocked) body = `Not eligible to call this coin out (${state.ineligible}).`;
+    ui.existing.hidden = !body;
+    ui.existingHead.hidden = !post;
+    if (ui.existingBody.textContent !== body) {
+      ui.existingBody.textContent = body;
+      ui.existingBody.classList.remove("expanded");
     }
-    if (state.existing) {
-      ui.existing.hidden = false;
-      ui.existing.replaceChildren();
-      const head = document.createElement("div");
-      head.className = "apc-existing-head";
-      head.textContent = existingHeadline(state.existing);
-      const body = document.createElement("div");
-      body.className = "apc-existing-body";
-      body.textContent = state.existing.thesis || "(no note)";
-      ui.existing.append(head, body);
-      ui.msg.placeholder = "Post an update to your callout...";
-      this.renderStats(state.existing);
-      return;
-    }
-    if (state.ineligible) {
-      ui.existing.hidden = false;
-      ui.existing.textContent = `Not eligible to call this coin out (${state.ineligible}).`;
-      ui.msg.placeholder = "Why are you calling this out?";
-      this.renderStats(null);
-      return;
-    }
-    ui.existing.hidden = true;
-    ui.existing.textContent = "";
-    ui.msg.placeholder = "Why are you calling this out?";
-    this.renderStats(null);
+    this.#syncMore();
+    if (post) ui.msg.placeholder = `Post an update to your ${fomo ? "thesis" : "callout"}...`;
+    else ui.msg.placeholder = fomo ? "Why are you in this?" : "Why are you calling this out?";
+    this.renderStats(post);
+  }
+
+  /** "Show more" only when the post is cut off. Needs layout, so it reruns when the overlay opens. */
+  #syncMore() {
+    const { existingBody, more } = this.ui;
+    const expanded = existingBody.classList.contains("expanded");
+    more.hidden = !expanded && existingBody.scrollHeight <= existingBody.clientHeight;
+    more.textContent = expanded ? "Show less" : "Show more";
   }
 
   #renderButton(state) {
@@ -383,6 +393,28 @@ export class Overlay {
   #bind() {
     const { ui } = this;
 
+    // Axiom sees keys typed in here as coming from a plain element, so its hotkeys would fire.
+    for (const type of ["keydown", "keyup", "keypress", "paste"]) {
+      ui.dialog.addEventListener(type, (e) => e.stopPropagation());
+    }
+    ui.close.addEventListener("click", () => ui.dialog.close());
+    window.addEventListener("resize", () => {
+      if (this.isOpen()) this.#center();
+    });
+    ui.more.addEventListener("click", () => {
+      ui.existingBody.classList.toggle("expanded");
+      this.#syncMore();
+    });
+    // The dialog itself is only hit outside its content. Checking the press too means
+    // selecting text and letting go over the backdrop doesn't close it.
+    let pressedBackdrop = false;
+    ui.dialog.addEventListener("pointerdown", (e) => {
+      pressedBackdrop = e.target === ui.dialog;
+    });
+    ui.dialog.addEventListener("click", (e) => {
+      if (pressedBackdrop && e.target === ui.dialog) ui.dialog.close();
+    });
+
     ui.diagnose.addEventListener("click", () => this.onDiagnose());
     for (const button of ui.destButtons) {
       button.addEventListener("click", () => {
@@ -391,7 +423,6 @@ export class Overlay {
     }
     ui.msg.addEventListener("input", () => this.#updateCount());
     ui.msg.addEventListener("keydown", (e) => {
-      e.stopPropagation();
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") this.onSubmit();
     });
     ui.msg.addEventListener("paste", (e) => {
@@ -399,22 +430,21 @@ export class Overlay {
       for (const item of items) {
         if (item.kind === "file" && item.type.startsWith("image/")) {
           e.preventDefault();
-          e.stopPropagation();
           this.setAttachment(item.getAsFile());
           return;
         }
       }
     });
 
-    ui.panel.addEventListener("dragover", (e) => {
+    ui.dialog.addEventListener("dragover", (e) => {
       if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) {
         e.preventDefault();
-        ui.panel.classList.add("dragging");
+        ui.dialog.classList.add("dragging");
       }
     });
-    ui.panel.addEventListener("dragleave", () => ui.panel.classList.remove("dragging"));
-    ui.panel.addEventListener("drop", (e) => {
-      ui.panel.classList.remove("dragging");
+    ui.dialog.addEventListener("dragleave", () => ui.dialog.classList.remove("dragging"));
+    ui.dialog.addEventListener("drop", (e) => {
+      ui.dialog.classList.remove("dragging");
       const file = e.dataTransfer?.files?.[0];
       if (file?.type.startsWith("image/")) {
         e.preventDefault();
@@ -434,7 +464,6 @@ export class Overlay {
       if (btn) this.#insertAtCursor(btn.dataset.emoji);
     });
     ui.manual.addEventListener("keydown", (e) => {
-      e.stopPropagation();
       if (e.key === "Enter") this.onManualMint(ui.manual.value.trim());
     });
     ui.callout.addEventListener("click", () => this.onSubmit());
@@ -447,15 +476,6 @@ export class Overlay {
     ui.copy.addEventListener("click", () => {
       const mint = ui.copy.dataset.mint;
       if (mint) navigator.clipboard.writeText(mint).catch(() => {});
-    });
-    ui.collapse.addEventListener("click", () => {
-      const collapsed = ui.panel.classList.toggle("collapsed");
-      ui.collapse.innerHTML = collapsed ? "+" : "&#8722;";
-      chrome.storage.local.set({ overlayCollapsed: collapsed });
-    });
-
-    chrome.storage.onChanged.addListener((changes) => {
-      if ("overlayPos" in changes) this.#applyPosition(changes.overlayPos.newValue);
     });
   }
 
@@ -472,49 +492,9 @@ export class Overlay {
     this.#updateCount();
   }
 
-  #setupDrag() {
-    let start = null;
-    this.ui.header.addEventListener("mousedown", (e) => {
-      if (e.target.closest("button,a")) return;
-      const rect = this.ui.host.getBoundingClientRect();
-      start = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-      e.preventDefault();
-    });
-    window.addEventListener("mousemove", (e) => {
-      if (!start) return;
-      this.#applyPosition({ left: e.clientX - start.x, top: e.clientY - start.y });
-    });
-    window.addEventListener("mouseup", () => {
-      if (!start) return;
-      start = null;
-      const rect = this.ui.host.getBoundingClientRect();
-      chrome.storage.local.set({ overlayPos: { left: rect.left, top: rect.top } });
-    });
-  }
-
-  #applyPosition(pos) {
-    const s = this.ui.host.style;
-    if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
-      s.left = `${Math.max(0, Math.min(pos.left, window.innerWidth - 60))}px`;
-      s.top = `${Math.max(0, Math.min(pos.top, window.innerHeight - 40))}px`;
-      s.right = "auto";
-      s.bottom = "auto";
-    } else {
-      s.left = "auto";
-      s.top = "auto";
-      s.right = "16px";
-      s.bottom = "16px";
-    }
-  }
-
   async #restorePrefs() {
-    const prefs = await chrome.storage.local.get(["overlayPos", "overlayCollapsed", "defaultMessage", "calloutDest"]);
-    this.#applyPosition(prefs.overlayPos);
+    const prefs = await chrome.storage.local.get(["defaultMessage", "calloutDest"]);
     this.#setDest(prefs.calloutDest, false);
-    if (prefs.overlayCollapsed) {
-      this.ui.panel.classList.add("collapsed");
-      this.ui.collapse.textContent = "+";
-    }
     if (prefs.defaultMessage) chrome.storage.local.set({ defaultMessage: "" });
   }
 }
@@ -524,65 +504,85 @@ function existingHeadline(e, dest = "pump") {
   return `Your ${dest === "fomo" ? "thesis" : "callout"} ${timeAgo(e.createdAt)}${updates}`;
 }
 
+const CLOSE_ICON =
+  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
+
+/** Drawn in this order on both sites. A site that doesn't count one leaves it out. */
+const STATS = {
+  likes: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5S2 10 2 5.9A3.1 3.1 0 0 1 8 4.6a3.1 3.1 0 0 1 6 1.3C14 10 8 13.5 8 13.5Z"/></svg>',
+  views: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>',
+  replies: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 7.5c0 2.9-2.7 5-6 5-.8 0-1.6-.1-2.3-.4L2.5 13.5l.9-2.7A4.7 4.7 0 0 1 2 7.5c0-2.9 2.7-5 6-5s6 2.1 6 5Z"/></svg>',
+  shares: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 1.5 2.5 2.5L11 6.5M13.5 4H5a2.5 2.5 0 0 0-2.5 2.5v1M5 14.5 2.5 12 5 9.5M2.5 12H11a2.5 2.5 0 0 0 2.5-2.5v-1"/></svg>',
+  quotes: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4C4 4.6 2.5 6.3 2.5 9v2.5h4V8h-4M13.5 4C11 4.6 9.5 6.3 9.5 9v2.5h4V8h-4"/></svg>',
+};
+
 function panelHtml() {
+  const stats = Object.entries(STATS)
+    .map(([key, icon]) => `<span data-stat="${key}">${icon}<em>0</em> ${key}</span>`)
+    .join("");
   const emojis = QUICK_EMOJIS.map(
     (e) => `<button type="button" class="apc-emoji" data-emoji="${e.char}" title=":${e.label}:">${e.char}</button>`,
   ).join("");
   return `
-      <div class="apc-panel">
-        <div class="apc-header" data-drag>
-          <span class="apc-dest" role="group" aria-label="Post to">
-            <button type="button" data-dest-btn="pump" aria-pressed="true" title="Post a pump.fun callout">PUMP</button>
-            <button type="button" data-dest-btn="fomo" aria-pressed="false" title="Post a Fomo thesis">FOMO</button>
-          </span>
-          <span class="apc-title">Callout</span>
-          <span class="apc-auth" data-auth>checking...</span>
-          <button class="apc-icon" data-collapse title="Collapse">&#8722;</button>
+      <dialog aria-label="Post a callout">
+        <div class="apc-modal">
+          <header class="apc-header">
+            <div class="apc-dest" role="group" aria-label="Post to">
+              <button type="button" data-dest-btn="pump" aria-pressed="true" title="Post a pump.fun callout"><img src="${chrome.runtime.getURL("icons/pump.webp")}" alt="">pump.fun</button>
+              <button type="button" data-dest-btn="fomo" aria-pressed="false" title="Post a fomo thesis"><img src="${chrome.runtime.getURL("icons/fomo.webp")}" alt="">fomo</button>
+            </div>
+            <span class="apc-auth" data-auth>Checking...</span>
+            <button type="button" class="apc-icon" data-close aria-label="Close" title="Close (Esc)">${CLOSE_ICON}</button>
+          </header>
+          <div class="apc-body">
+            <div class="apc-coin">
+              <img data-img src="" alt="">
+              <div class="apc-coin-meta">
+                <div class="apc-symbol" data-symbol>Detecting coin...</div>
+                <div class="apc-ca"><span data-ca></span><button type="button" data-copy hidden>Copy</button></div>
+              </div>
+              <div class="apc-mcap" hidden><span>MC</span><strong data-mcap></strong></div>
+            </div>
+            <div class="apc-field-head">
+              <label for="apc-msg" data-msg-label>Callout</label>
+              <span class="apc-count" data-count>0/${MAX_MESSAGE_LEN}</span>
+            </div>
+            <div class="apc-composer">
+              <textarea id="apc-msg" data-msg placeholder="Why are you calling this out?" maxlength="${MAX_MESSAGE_LEN}"></textarea>
+              <div class="apc-attach" data-attach hidden>
+                <img data-attach-img alt="">
+                <span class="apc-attach-name" data-attach-name></span>
+                <button type="button" class="apc-icon" data-attach-remove aria-label="Remove image" title="Remove image">${CLOSE_ICON}</button>
+              </div>
+              <div class="apc-tools" data-emojis>
+                ${emojis}
+                <button type="button" class="apc-attach-btn" data-attach-btn title="Attach an image (or paste / drop one)">+ Image</button>
+              </div>
+              <input type="file" accept="image/*" data-file hidden>
+            </div>
+            <button type="button" class="apc-primary" data-callout title="Ctrl + Enter" disabled>Call out</button>
+            <div class="apc-status" data-status role="status"></div>
+            <div class="apc-existing" data-existing hidden>
+              <div class="apc-existing-top">
+                <span class="apc-existing-head" data-existing-head></span>
+                <span class="apc-live" data-live title="Updates every 3s">Live</span>
+              </div>
+              <div class="apc-existing-body" data-existing-body></div>
+              <button type="button" class="apc-more" data-more hidden>Show more</button>
+              <div class="apc-stats" data-stats hidden>
+                ${stats}
+              </div>
+            </div>
+            <details class="apc-manual">
+              <summary>Wrong coin? Paste the CA</summary>
+              <div class="apc-row">
+                <input data-manual placeholder="Mint address" aria-label="Mint address" spellcheck="false">
+                <button type="button" class="apc-secondary" data-use-manual>Use</button>
+              </div>
+              <button type="button" class="apc-secondary" data-diagnose title="Ask which wallet is credited for this coin">Why is my callout hidden?</button>
+              <pre class="apc-diag" data-diag hidden></pre>
+            </details>
+          </div>
         </div>
-        <div class="apc-body">
-          <div class="apc-coin">
-            <img data-img src="" alt="">
-            <div class="apc-coin-meta">
-              <div class="apc-symbol" data-symbol>Detecting coin...</div>
-              <div class="apc-ca"><span data-ca></span><button data-copy hidden>copy</button></div>
-            </div>
-          </div>
-          <div class="apc-existing" data-existing hidden></div>
-          <div class="apc-stats" data-stats hidden>
-            <span data-stat="likes" title="Likes"><b>likes</b> <em>0</em></span>
-            <span data-stat="views" title="Views"><b>views</b> <em>0</em></span>
-            <span data-stat="replies" title="Replies"><b>replies</b> <em>0</em></span>
-            <span data-stat="shares" title="Shares / reposts"><b>shares</b> <em>0</em></span>
-            <span data-stat="quotes" title="Quotes"><b>quotes</b> <em>0</em></span>
-            <span class="apc-live" data-live title="Polling every 3s">LIVE</span>
-          </div>
-          <textarea data-msg placeholder="Why are you calling this out?" maxlength="${MAX_MESSAGE_LEN}"></textarea>
-          <div class="apc-attach" data-attach hidden>
-            <img data-attach-img alt="">
-            <span class="apc-attach-name" data-attach-name></span>
-            <button class="apc-icon" data-attach-remove title="Remove image">&#215;</button>
-          </div>
-          <div class="apc-tools">
-            <div class="apc-emojis" data-emojis>${emojis}</div>
-            <button type="button" class="apc-secondary apc-attach-btn" data-attach-btn title="Attach an image (or paste / drop one)">+ Image</button>
-            <input type="file" accept="image/*" data-file hidden>
-          </div>
-          <div class="apc-row">
-            <span class="apc-count" data-count>0/${MAX_MESSAGE_LEN}</span>
-            <button class="apc-primary" data-callout disabled>Call out</button>
-          </div>
-          <div class="apc-status" data-status></div>
-          <details class="apc-manual">
-            <summary>Wrong coin? Paste the CA</summary>
-            <div class="apc-row">
-              <input data-manual placeholder="Mint address" spellcheck="false">
-              <button class="apc-secondary" data-use-manual>Use</button>
-            </div>
-            <div class="apc-row">
-              <button class="apc-secondary" data-diagnose title="Ask which wallet is credited for this coin">Why is my callout hidden?</button>
-            </div>
-            <pre class="apc-diag" data-diag hidden></pre>
-          </details>
-        </div>
-      </div>`;
+      </dialog>`;
 }

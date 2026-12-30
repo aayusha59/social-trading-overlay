@@ -10,14 +10,14 @@ It lets you call out coins or post a thesis the second you buy them, in the same
 
 ## What it does
 
-On `axiom.trade/meme/*` and `axiom.trade/token/*` a floating overlay:
+On `axiom.trade/meme/*` and `axiom.trade/token/*` it adds a **Callout** button next to the megaphone in the coin header. Clicking it opens an overlay on top of the page, in your Axiom theme's colors, that:
 
 1. Finds the coin's mint from the address in the URL (DexScreener first; on `/meme/` pages the page DOM is a last resort).
-2. Lets you pick where to post with the **PUMP / FOMO** switch in the header. The choice is remembered.
+2. Lets you pick where to post with the **pump.fun / fomo** tabs. The choice is remembered.
 3. Shows your callout or thesis on that coin, if you have one, with live stats.
 4. Posts a new one, or an update.
 
-|            | PUMP                                   | FOMO                                                                                   |
+|            | pump.fun                               | fomo                                                                                   |
 | ---------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
 | Posts as   | A callout. Updates are author replies. | A thesis on your trade for that coin.                                                  |
 | Length     | 280 characters                         | 3,000 characters                                                                       |
@@ -42,9 +42,12 @@ After updating the files, click **Reload** on the extension card, then refresh a
 
 1. Sign in to [pump.fun](https://pump.fun) and/or [fomo.family](https://fomo.family) in this browser.
 2. Open a coin page on Axiom (`/token/...` or `/meme/...`).
-3. Pick **PUMP** or **FOMO** in the overlay header.
-4. Type your note. On pump.fun it's optional for a first callout and required for an update.
-5. Click **Call out** / **Update callout**, or **Post thesis** / **Update thesis**.
+3. Click **Callout** next to the megaphone. If the megaphone isn't on the page, the button sits in the bottom right corner.
+4. Pick **pump.fun** or **fomo**.
+5. Type your note. On pump.fun it's optional for a first callout and required for an update.
+6. Click **Call out** / **Update callout**, or **Post thesis** / **Update thesis**. Ctrl + Enter works too.
+
+Close it with the X, Esc, or a click outside. Your draft stays until you post it.
 
 If the overlay picked the wrong coin, expand **Wrong coin? Paste the CA** and paste the mint address.
 
@@ -58,7 +61,7 @@ That is pump.fun's listing behavior, not something this extension can override. 
 
 ## Popup
 
-The toolbar popup shows whether you're signed in to pump.fun and fomo, with a link to sign in if you're not. **Recheck** checks both again. **Reset overlay position** puts the overlay back if it ends up off-screen.
+The toolbar popup shows whether you're signed in to pump.fun and fomo, with a link to sign in if you're not. **Recheck** checks both again.
 
 ## How requests are sent
 
@@ -81,10 +84,10 @@ pump.fun and fomo reject `Origin: chrome-extension://...`. The service worker in
 
 ```
 manifest.json
-icons/                 toolbar and store icons (16, 32, 48, 128px)
+icons/                 toolbar and store icons (16, 32, 48, 128px), pump.fun and fomo logos
 popup/                 toolbar popup
 src/background/        service worker (messages, transport, pump.fun and fomo calls)
-src/content/           Axiom overlay and mint detection
+src/content/           Callout button, overlay, and mint detection
 src/shared/            constants, HTTP helpers, the create request, messaging
 ```
 
