@@ -84,7 +84,7 @@ pump.fun and fomo reject `Origin: chrome-extension://...`. The service worker in
 
 ```
 manifest.json
-icons/                 toolbar and store icons (16, 32, 48, 128px)
+icons/                 toolbar and store icons (16, 32, 48, 128px), pump.fun and fomo logos
 popup/                 toolbar popup
 src/background/        service worker (messages, transport, pump.fun and fomo calls)
 src/content/           Callout button, overlay, and mint detection

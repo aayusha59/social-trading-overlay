@@ -516,8 +516,8 @@ function panelHtml() {
         <div class="apc-modal">
           <header class="apc-header">
             <div class="apc-dest" role="group" aria-label="Post to">
-              <button type="button" data-dest-btn="pump" aria-pressed="true" title="Post a pump.fun callout">pump.fun</button>
-              <button type="button" data-dest-btn="fomo" aria-pressed="false" title="Post a fomo thesis">fomo</button>
+              <button type="button" data-dest-btn="pump" aria-pressed="true" title="Post a pump.fun callout"><img src="${chrome.runtime.getURL("icons/pump.webp")}" alt="">pump.fun</button>
+              <button type="button" data-dest-btn="fomo" aria-pressed="false" title="Post a fomo thesis"><img src="${chrome.runtime.getURL("icons/fomo.webp")}" alt="">fomo</button>
             </div>
             <span class="apc-auth" data-auth>Checking...</span>
             <button type="button" class="apc-icon" data-close aria-label="Close" title="Close (Esc)">${CLOSE_ICON}</button>

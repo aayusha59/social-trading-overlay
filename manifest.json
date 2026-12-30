@@ -35,6 +35,8 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "icons/fomo.webp",
+        "icons/pump.webp",
         "src/content/axiom.js",
         "src/content/boot.js",
         "src/content/detect.js",

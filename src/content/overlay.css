@@ -151,12 +151,21 @@ button {
 }
 
 .apc-dest button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-bottom: -1px;
   border: solid transparent;
   border-width: 2px 0;
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
+}
+
+.apc-dest img {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
 }
 
 .apc-dest button:hover {
