@@ -84,7 +84,8 @@ export async function lookupCoin(mint, { allowUnknown = false } = {}) {
 }
 
 const pairCache = new Map();
-const FAIL_TTL_MS = 8000;
+/** Shorter than the page's retry gap, so each later retry asks again. */
+const FAIL_TTL_MS = 4000;
 
 /** Trading terminals usually put the pool/pair in the URL, not the mint. */
 export async function resolvePair(pair, tabId) {
