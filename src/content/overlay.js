@@ -507,7 +507,19 @@ function existingHeadline(e, dest = "pump") {
 const CLOSE_ICON =
   '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
 
+/** Drawn in this order on both sites. A site that doesn't count one leaves it out. */
+const STATS = {
+  likes: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5S2 10 2 5.9A3.1 3.1 0 0 1 8 4.6a3.1 3.1 0 0 1 6 1.3C14 10 8 13.5 8 13.5Z"/></svg>',
+  views: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>',
+  replies: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 7.5c0 2.9-2.7 5-6 5-.8 0-1.6-.1-2.3-.4L2.5 13.5l.9-2.7A4.7 4.7 0 0 1 2 7.5c0-2.9 2.7-5 6-5s6 2.1 6 5Z"/></svg>',
+  shares: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 1.5 2.5 2.5L11 6.5M13.5 4H5a2.5 2.5 0 0 0-2.5 2.5v1M5 14.5 2.5 12 5 9.5M2.5 12H11a2.5 2.5 0 0 0 2.5-2.5v-1"/></svg>',
+  quotes: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4C4 4.6 2.5 6.3 2.5 9v2.5h4V8h-4M13.5 4C11 4.6 9.5 6.3 9.5 9v2.5h4V8h-4"/></svg>',
+};
+
 function panelHtml() {
+  const stats = Object.entries(STATS)
+    .map(([key, icon]) => `<span data-stat="${key}">${icon}<em>0</em> ${key}</span>`)
+    .join("");
   const emojis = QUICK_EMOJIS.map(
     (e) => `<button type="button" class="apc-emoji" data-emoji="${e.char}" title=":${e.label}:">${e.char}</button>`,
   ).join("");
@@ -558,11 +570,7 @@ function panelHtml() {
               <div class="apc-existing-body" data-existing-body></div>
               <button type="button" class="apc-more" data-more hidden>Show more</button>
               <div class="apc-stats" data-stats hidden>
-                <span data-stat="likes"><em>0</em> likes</span>
-                <span data-stat="views"><em>0</em> views</span>
-                <span data-stat="replies"><em>0</em> replies</span>
-                <span data-stat="shares"><em>0</em> shares</span>
-                <span data-stat="quotes"><em>0</em> quotes</span>
+                ${stats}
               </div>
             </div>
             <details class="apc-manual">

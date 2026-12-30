@@ -345,6 +345,11 @@ button {
   margin-top: 8px;
 }
 
+.apc-stats svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
 .apc-stats em {
   font-style: normal;
   font-weight: 500;
