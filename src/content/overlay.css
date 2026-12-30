@@ -390,7 +390,7 @@ textarea:focus {
   cursor: not-allowed;
 }
 
-/* On FOMO the post button is fomo purple, like the switch and the icon. */
+/* On fomo the post button is fomo purple, like the switch and the icon. */
 .apc-panel[data-dest="fomo"] .apc-primary {
   background: #a78bfa;
   color: #140b2b;

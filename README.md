@@ -13,11 +13,11 @@ It lets you call out coins or post a thesis the second you buy them, in the same
 On `axiom.trade/meme/*` and `axiom.trade/token/*` a floating overlay:
 
 1. Finds the coin's mint from the address in the URL (DexScreener first; on `/meme/` pages the page DOM is a last resort).
-2. Lets you pick where to post with the **PUMP / FOMO** switch in the header. The choice is remembered.
+2. Lets you pick where to post with the **pump.fun / fomo** switch in the header. The choice is remembered.
 3. Shows your callout or thesis on that coin, if you have one, with live stats.
 4. Posts a new one, or an update.
 
-|            | PUMP                                   | FOMO                                                                                   |
+|            | pump.fun                               | fomo                                                                                   |
 | ---------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
 | Posts as   | A callout. Updates are author replies. | A thesis on your trade for that coin.                                                  |
 | Length     | 280 characters                         | 3,000 characters                                                                       |
@@ -42,7 +42,7 @@ After updating the files, click **Reload** on the extension card, then refresh a
 
 1. Sign in to [pump.fun](https://pump.fun) and/or [fomo.family](https://fomo.family) in this browser.
 2. Open a coin page on Axiom (`/token/...` or `/meme/...`).
-3. Pick **PUMP** or **FOMO** in the overlay header.
+3. Pick **pump.fun** or **fomo** in the overlay header.
 4. Type your note. On pump.fun it's optional for a first callout and required for an update.
 5. Click **Call out** / **Update callout**, or **Post thesis** / **Update thesis**.
 

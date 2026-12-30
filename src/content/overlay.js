@@ -116,7 +116,7 @@ export class Overlay {
     }
     ui.msg.maxLength = this.#maxLen();
     this.#updateCount();
-    // Fomo doesn't take images yet, and the hidden-callout check is pump-only.
+    // fomo doesn't take images yet, and the hidden-callout check is pump-only.
     ui.attachBtn.hidden = fomo;
     if (fomo) this.setAttachment(null);
     ui.diagnose.hidden = fomo;
@@ -209,7 +209,7 @@ export class Overlay {
       return;
     }
     this.ui.stats.hidden = false;
-    // Fomo only counts likes and views on a thesis.
+    // fomo only counts likes and views on a thesis.
     const fomo = this.dest === "fomo";
     for (const key of ["replies", "shares", "quotes"]) {
       this.ui.stat[key].parentElement.hidden = fomo;
@@ -243,7 +243,7 @@ export class Overlay {
   setAttachment(file) {
     if (!this.ui) return;
     if (file && this.dest === "fomo") {
-      this.setStatus("Fomo doesn't take images yet. Switch to PUMP to attach one.", "err");
+      this.setStatus("fomo doesn't take images yet. Switch to pump.fun to attach one.", "err");
       return;
     }
     if (!file) {
@@ -320,7 +320,7 @@ export class Overlay {
   #renderExisting(state) {
     const { ui } = this;
     if (this.dest === "fomo") {
-      // Pump's callout and eligibility don't apply; show your latest Fomo thesis instead.
+      // Pump's callout and eligibility don't apply; show your latest fomo thesis instead.
       const thesis = state.fomoExisting;
       if (thesis) {
         ui.existing.hidden = false;
@@ -532,8 +532,8 @@ function panelHtml() {
       <div class="apc-panel">
         <div class="apc-header" data-drag>
           <span class="apc-dest" role="group" aria-label="Post to">
-            <button type="button" data-dest-btn="pump" aria-pressed="true" title="Post a pump.fun callout">PUMP</button>
-            <button type="button" data-dest-btn="fomo" aria-pressed="false" title="Post a Fomo thesis">FOMO</button>
+            <button type="button" data-dest-btn="pump" aria-pressed="true" title="Post a pump.fun callout">pump.fun</button>
+            <button type="button" data-dest-btn="fomo" aria-pressed="false" title="Post a fomo thesis">fomo</button>
           </span>
           <span class="apc-title">Callout</span>
           <span class="apc-auth" data-auth>checking...</span>

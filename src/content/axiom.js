@@ -167,7 +167,7 @@ async function tryAdopt(candidate, source, { verified = false, hint = null } = {
   return true;
 }
 
-/** Your latest Fomo thesis on this coin, so its likes and views can show. */
+/** Your latest fomo thesis on this coin, so its likes and views can show. */
 async function refreshFomoState() {
   const mint = state.mint;
   if (!mint) return;
@@ -288,7 +288,7 @@ async function submitThesis() {
   }
   state.busy = true;
   overlay.render(state);
-  overlay.setStatus("Posting thesis to Fomo...", "");
+  overlay.setStatus("Posting thesis to fomo...", "");
 
   const mint = state.mint;
   const res = await send({ type: "FOMO_THESIS", mint, content });
@@ -298,12 +298,12 @@ async function submitThesis() {
 
   if (res.ok) {
     const name = state.coin ? state.coin.symbol : shortAddr(mint);
-    overlay.setStatus(`Thesis posted to Fomo for ${name} (${res.via}).`, "ok");
+    overlay.setStatus(`Thesis posted to fomo for ${name} (${res.via}).`, "ok");
     overlay.clearComposer();
     refreshFomoState();
     return;
   }
-  overlay.setStatus(res.error || "Fomo request failed.", "err", res.data || null);
+  overlay.setStatus(res.error || "fomo request failed.", "err", res.data || null);
 }
 
 async function useManual(value) {
