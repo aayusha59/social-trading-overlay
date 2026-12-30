@@ -76,6 +76,33 @@ async function thesisCounts(ids) {
   );
 }
 
+const MAX_REPOST_PAGES = 5;
+
+/** fomo lists reposts and quotes together. Empty if the list fails or is too long to count. */
+async function repostCounts(id) {
+  let reposts = 0;
+  let quotes = 0;
+  let query = "";
+  for (let page = 0; page < MAX_REPOST_PAGES; page++) {
+    const res = await fomoApi(`/trades/comment/${encodeURIComponent(id)}/reposts${query}`, { method: "GET" });
+    const { reposts: list, nextCursor } = res.body?.responseObject || {};
+    if (!res.ok || !Array.isArray(list)) return {};
+    for (const item of list) {
+      if (item?.quote) quotes++;
+      else reposts++;
+    }
+    if (!nextCursor) return { reposts, quotes };
+    query = `?cursor=${encodeURIComponent(nextCursor)}`;
+  }
+  return {};
+}
+
+/** Stats by thesis id. Reposts and quotes cost a request per thesis, so they're optional. */
+async function thesisStats(ids, { reposts }) {
+  const [counts, ...lists] = await Promise.all([thesisCounts(ids), ...(reposts ? ids.map(repostCounts) : [])]);
+  return Object.fromEntries(ids.map((id, i) => [id, { ...counts[id], ...lists[i] }]));
+}
+
 const MAX_THESIS_PAGES = 20;
 
 /** Every thesis on a trade, newest first. `complete` is false if the oldest ones couldn't be reached. */
@@ -95,12 +122,17 @@ async function listTheses(tradeId, userId) {
   return { ok: true, theses, complete: false };
 }
 
-function thesisPost(comment, counts) {
+function thesisPost(comment, stats) {
   return {
     id: comment.id,
     text: comment.comment || "",
     createdAt: comment.createdAt || null,
-    stats: counts[comment.id] || { likes: finiteNumber(comment.numLikes), views: finiteNumber(comment.viewCount) },
+    stats: {
+      likes: finiteNumber(comment.numLikes),
+      views: finiteNumber(comment.viewCount),
+      reposts: comment.numReposts,
+      ...stats[comment.id],
+    },
   };
 }
 
@@ -119,21 +151,21 @@ export async function fomoThesisState(mint) {
   const newest = theses[0];
   const oldest = complete ? theses.at(-1) : null;
   const latest = newest === oldest ? null : newest;
-  const counts = await thesisCounts([oldest, latest].filter(Boolean).map((c) => c.id));
+  const stats = await thesisStats([oldest, latest].filter(Boolean).map((c) => c.id), { reposts: true });
   return {
     ok: true,
     existing: {
       id: trade.tradeId,
-      first: oldest && thesisPost(oldest, counts),
-      latest: latest && thesisPost(latest, counts),
+      first: oldest && thesisPost(oldest, stats),
+      latest: latest && thesisPost(latest, stats),
       updateCount: Number.isFinite(newest.olderThesis) ? newest.olderThesis : theses.length - 1,
     },
   };
 }
 
 /** Fresh stats by thesis id. */
-export async function fomoThesisStats(ids) {
-  return { ok: true, stats: await thesisCounts(ids || []) };
+export async function fomoThesisStats(ids, reposts) {
+  return { ok: true, stats: await thesisStats(ids || [], { reposts }) };
 }
 
 export async function postFomoThesis(mint, content) {

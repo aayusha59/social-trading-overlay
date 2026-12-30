@@ -49,7 +49,7 @@ export function summarizeCallout(raw) {
         likes: finiteNumber(c.likes ?? c.likeCount),
         views: finiteNumber(c.viewCount),
         replies: finiteNumber(c.replyCount),
-        shares: finiteNumber(c.repostCount),
+        reposts: finiteNumber(c.repostCount),
         quotes: finiteNumber(c.quoteCount),
       },
     },
@@ -76,7 +76,7 @@ async function loadUpdates(calloutId) {
             likes: finiteNumber(newest.likeCount),
             views: finiteNumber(newest.viewCount),
             replies: finiteNumber(newest.threadReplyCount ?? newest.directReplyCount),
-            shares: finiteNumber(newest.repostCount),
+            reposts: finiteNumber(newest.repostCount),
           },
         }
       : null,

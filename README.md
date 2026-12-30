@@ -22,7 +22,7 @@ On `axiom.trade/meme/*` and `axiom.trade/token/*` it adds a **Callout** button n
 | Posts as   | A callout. Updates are author replies. | A thesis on your trade for that coin.                                                  |
 | Length     | 2,000 characters                       | 3,000 characters                                                                       |
 | Images     | Paste, drop, or pick a file            | Not yet (fomo doesn't take them)                                                       |
-| Live stats | Likes, views, replies, shares, quotes  | Likes, views                                                                           |
+| Live stats | Likes, views, reposts, quotes, replies | Likes, views, reposts, quotes                                                          |
 | Needs      | Signed in to pump.fun                  | Signed in to fomo.family, and a trade on the coin: open, or sold less than 3 hours ago |
 
 Use the same wallet on Axiom, pump.fun, and fomo so your buys count everywhere. The extension uses the sessions you're already signed in to in this Chrome profile. It does not store passwords.
@@ -82,7 +82,7 @@ pump.fun and fomo reject `Origin: chrome-extension://...`. The service worker in
 - Who you are: `GET /v2/users/current`.
 - Your trade on the coin: `GET /trades?userId&tokenAddress&networkId`. An open trade wins, otherwise the latest closed one.
 - Post: `POST /trades/comment` with `{ tradeId, comment, visibility: "public" }`.
-- Your theses and stats: `GET /trades/{id}/comments` (paged with `lastCommentId`) and `POST /engagement/thesisViewCounts`.
+- Your theses and stats: `GET /trades/{id}/comments` (paged with `lastCommentId`), `POST /engagement/thesisViewCounts`, and `GET /trades/comment/{id}/reposts` for reposts and quotes.
 
 ## Layout
 

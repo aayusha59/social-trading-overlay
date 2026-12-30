@@ -269,18 +269,27 @@ function syncStatsPoll() {
   tick();
 }
 
+/** Reposts and quotes refresh every fifth poll (15s), the pace fomo's own app uses for counts. */
+const FOMO_REPOST_TICKS = 5;
+
 function syncFomoStatsPoll() {
   const id = state.fomoExisting?.id;
   if (!id) return;
   overlay.setLive(true);
+  let ticks = 0;
   const tick = async () => {
     if (document.hidden || !overlay.isOpen()) return;
     if (state.fomoExisting?.id !== id || overlay.getDest() !== "fomo") return;
     const { first, latest } = state.fomoExisting;
-    const res = await send({ type: "FOMO_THESIS_STATS", ids: [first, latest].filter(Boolean).map((p) => p.id) });
+    ticks++;
+    const res = await send({
+      type: "FOMO_THESIS_STATS",
+      ids: [first, latest].filter(Boolean).map((p) => p.id),
+      reposts: ticks % FOMO_REPOST_TICKS === 0,
+    });
     if (!res.ok || state.fomoExisting?.id !== id || overlay.getDest() !== "fomo") return;
     for (const post of [state.fomoExisting.first, state.fomoExisting.latest]) {
-      if (post && res.stats[post.id]) post.stats = res.stats[post.id];
+      if (post) post.stats = { ...post.stats, ...res.stats[post.id] };
     }
     overlay.render(state);
   };
