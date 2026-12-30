@@ -1,4 +1,4 @@
-/** Toolbar popup: pump.fun and fomo sign-in status, and an overlay position reset. */
+/** Toolbar popup: pump.fun and fomo sign-in status. */
 import { send } from "../src/shared/messaging.js";
 
 const $ = (id) => document.getElementById(id);
@@ -7,13 +7,6 @@ const SITES = {
   pump: { type: "AUTH_STATUS", url: "https://pump.fun", name: "pump.fun" },
   fomo: { type: "FOMO_AUTH", url: "https://fomo.family", name: "fomo.family" },
 };
-
-function setStatus(text, kind = "") {
-  const el = $("status");
-  el.className = kind;
-  el.textContent = text;
-  if (text) setTimeout(() => (el.textContent === text ? (el.textContent = "") : null), 4000);
-}
 
 async function check(key) {
   const site = SITES[key];
@@ -46,10 +39,5 @@ function checkAll() {
 }
 
 $("recheck").addEventListener("click", checkAll);
-
-$("reset-pos").addEventListener("click", async () => {
-  await chrome.storage.local.set({ overlayPos: null, overlayCollapsed: false });
-  setStatus("Overlay position reset.", "ok");
-});
 
 checkAll();

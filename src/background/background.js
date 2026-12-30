@@ -11,10 +11,17 @@ import { installOriginRule } from "./origin.js";
 
 installOriginRule();
 
-// Older versions kept an editable request template, captured pump.fun requests, and a
-// send-method setting. All three are gone; drop what they stored so it can't apply.
+// Older versions kept an editable request template, captured pump.fun requests, a send-method
+// setting, and a draggable corner panel. All are gone; drop what they stored.
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.storage.local.remove(["calloutTemplate", "templateSource", "captures", "transport"]);
+  chrome.storage.local.remove([
+    "calloutTemplate",
+    "templateSource",
+    "captures",
+    "transport",
+    "overlayPos",
+    "overlayCollapsed",
+  ]);
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
