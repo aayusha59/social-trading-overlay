@@ -43,6 +43,7 @@
         "src/content/launcher.js",
         "src/content/overlay.css",
         "src/content/overlay.js",
+        "src/content/voice.js",
         "src/shared/constants.js",
         "src/shared/format.js",
         "src/shared/messaging.js"

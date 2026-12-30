@@ -407,17 +407,23 @@ async function submitCallout() {
   if (overlay.getDest() === "fomo") return submitThesis();
   if (state.busy || !state.mint || state.ineligible) return;
   const content = overlay.getMessage();
-  if (state.existing && !content) {
+  const attachment = overlay.getAttachment();
+  const voice = attachment?.kind === "voice";
+  if (overlay.isRecording()) {
+    overlay.setStatus("Stop the recording first.", "err");
+    return;
+  }
+  if (state.existing && !content && !voice) {
     overlay.setStatus("Type your update first.", "err");
     overlay.focusMessage();
     return;
   }
   state.busy = true;
   overlay.render(state);
-  overlay.setStatus(state.existing ? "Posting update..." : "Posting callout...", "");
+  if (voice) overlay.setStatus("Sending the voice note. pump.fun transcribes it before it posts...", "");
+  else overlay.setStatus(state.existing ? "Posting update..." : "Posting callout...", "");
 
   const mint = state.mint;
-  const attachment = overlay.getAttachment();
   const res = await send({ type: "CREATE_CALLOUT", mint, content, attachment });
   state.busy = false;
   if (state.mint !== mint) return;
@@ -428,18 +434,18 @@ async function submitCallout() {
 
   if (res.ok) {
     const name = state.coin ? state.coin.symbol : shortAddr(mint);
-    const withImg = attachment ? " with image" : "";
+    const extra = voice ? " with voice note" : attachment ? " with image" : "";
     overlay.setStatus(
       res.kind === "update"
-        ? `Update${withImg} posted to your ${name} callout.`
-        : `Callout${withImg} posted for ${name}.`,
+        ? `Update${extra} posted to your ${name} callout.`
+        : `Callout${extra} posted for ${name}.`,
       "ok",
     );
     overlay.clearComposer();
     refreshCalloutState();
     return;
   }
-  if (!res.status && res.error && res.kind === "update") {
+  if (!res.status && res.error && (res.kind === "update" || res.kind === "voice")) {
     overlay.setStatus(res.error, "err");
     return;
   }

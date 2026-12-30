@@ -22,6 +22,7 @@ On `axiom.trade/meme/*` and `axiom.trade/token/*` it adds a **Callout** button n
 | Posts as   | A callout. Updates are author replies. | A thesis on your trade for that coin.                                                  |
 | Length     | 2,000 characters                       | 3,000 characters                                                                       |
 | Images     | Paste, drop, or pick a file            | Not yet (fomo doesn't take them)                                                       |
+| Voice      | Up to 2 minutes                        | No (fomo doesn't take them)                                                            |
 | Live stats | Likes, views, reposts, quotes, replies | Likes, views, reposts, quotes                                                          |
 | Needs      | Signed in to pump.fun                  | Signed in to fomo.family, and a trade on the coin: open, or sold less than 3 hours ago |
 
@@ -45,7 +46,8 @@ After updating the files, click **Reload** on the extension card, then refresh a
 3. Click **Callout** next to the megaphone. If the megaphone isn't on the page, the button sits in the bottom right corner.
 4. Pick **pump.fun** or **fomo**.
 5. Type your note. On pump.fun it's optional for a first callout and required for an update.
-6. Click **Call out** / **Update callout**, or **Post thesis** / **Update thesis**. Ctrl + Enter works too.
+6. To add a voice note on pump.fun, click the microphone, talk, then **Stop**. **Play** lets you hear it first. It's uploaded only when you post, and pump.fun publishes a transcript with it. An update with a voice note doesn't need text.
+7. Click **Call out** / **Update callout**, or **Post thesis** / **Update thesis**. Ctrl + Enter works too.
 
 Close it with the X, Esc, or a click outside. Your draft stays until you post it.
 
@@ -73,6 +75,7 @@ pump.fun and fomo reject `Origin: chrome-extension://...`. The service worker in
 
 - Create: `POST /callout/create` with `{ coinMint, thesis, version: 2 }`.
 - Update: `POST /callout/{id}/replies` with `{ content }`.
+- Voice note: `POST /callout/media?kind=audio`, then `GET /callout/media/{id}` until it's checked. Its `mediaId` goes in the create or update.
 - Who you are: `GET /auth/my-profile`, then `GET /users/{address}` for the username.
 - Your callout and updates: `GET /callout/{id}` and `GET /callout/{id}/replies?filter=AUTHOR_ONLY`.
 - A `409 DUPLICATE_CALLOUT` is treated as an update.

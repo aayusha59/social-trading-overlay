@@ -455,7 +455,12 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
+}
+
+.apc-attach.recording .apc-attach-name {
+  color: var(--red);
 }
 
 .apc-tools {
@@ -483,6 +488,22 @@ textarea {
 
 .apc-emoji {
   font-size: 15px;
+}
+
+.apc-tools .apc-mic {
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+}
+
+.apc-mic[aria-pressed="true"] {
+  color: var(--red);
+}
+
+.apc-mic:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 .apc-tools .apc-attach-btn {
