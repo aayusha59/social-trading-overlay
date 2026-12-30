@@ -1,108 +1,172 @@
+<div align="center">
+
 # Social Trading Overlay
 
-Chrome extension that posts a pump.fun callout or a fomo thesis straight from an axiom.trade coin page. No switching tabs, and no pump.fun or fomo app, webapp, or terminal.
+**Post pump.fun callouts and fomo theses without leaving your Axiom chart.**
 
-This small personal tool of mine made me $2.7k USD from pump.fun callout rewards in one month, and will continue to make more. No pump.fun/fomo app, webapp, or terminal needed at ALL.
+[Install](#install) · [Use](#use) · [pump.fun and fomo compared](#pumpfun-and-fomo-compared) · [Troubleshooting](#troubleshooting) · [Privacy](#privacy)
 
-It lets you call out coins or post a thesis the second you buy them, in the same interface, meaning more viewers, tailers, and more profit, because you called it FAST. Now on pump.fun and fomo.
+</div>
 
-<img width="1204" height="368" alt="image" src="https://github.com/user-attachments/assets/8448a97d-c4e8-4525-b36a-811240b44952" />
+https://github.com/user-attachments/assets/16019da7-1831-4f57-acf3-0d9d618255d0
 
-## What it does
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/pump.png" alt="The overlay on the pump.fun tab, with a callout and its live stats"></td>
+    <td width="50%" valign="top"><img src="docs/fomo.png" alt="The overlay on the fomo tab, showing the latest thesis and its stats"></td>
+  </tr>
+  <tr>
+    <td align="center">Call out a coin on pump.fun</td>
+    <td align="center">Post a thesis on fomo</td>
+  </tr>
+</table>
 
-On `axiom.trade/meme/*` and `axiom.trade/token/*` it adds a **Callout** button next to the megaphone in the coin header. Clicking it opens an overlay on top of the page, in your Axiom theme's colors, that:
+A Chrome extension that adds a **Callout** button to every coin page on [axiom.trade](https://axiom.trade). Buy the coin, click the button, and post. You don't need to open the pump.fun or fomo app or website.
 
-1. Finds the coin's mint from the address in the URL (DexScreener first; on `/meme/` pages the page DOM is a last resort).
-2. Lets you pick where to post with the **pump.fun / fomo** tabs. The choice is remembered.
-3. Shows your callout or thesis on that coin, if you have one, with live stats. Once you've posted an update, **First** / **Latest** switches the card between your first post and your newest one, each with its own stats.
-4. Posts a new one, or an update.
+<img src="docs/on-axiom.png" alt="The overlay open on a real Axiom coin page, with the Callout button in the coin header">
 
-|            | pump.fun                               | fomo                                                                                   |
-| ---------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| Posts as   | A callout. Updates are author replies. | A thesis on your trade for that coin.                                                  |
-| Length     | 2,000 characters                       | 3,000 characters                                                                       |
-| Images     | Paste, drop, or pick a file            | Not yet (fomo doesn't take them)                                                       |
-| Voice      | Up to 2 minutes                        | No (fomo doesn't take them)                                                            |
-| Live stats | Likes, views, reposts, quotes, replies | Likes, views, reposts, quotes                                                          |
-| Needs      | Signed in to pump.fun                  | Signed in to fomo.family, and a trade on the coin: open, or sold less than 3 hours ago |
+I built it for myself, because the sooner a callout is up, the more people see it. It made me **$2,687** in pump.fun callout rewards in one month. Across me and my trading friends, it earned **more than $10,000** in one month.
 
-Use the same wallet on Axiom, pump.fun, and fomo so your buys count everywhere. The extension uses the sessions you're already signed in to in this Chrome profile. It does not store passwords.
+<div align="center">
+  <img src="https://github.com/user-attachments/assets/8448a97d-c4e8-4525-b36a-811240b44952" width="460" alt="pump.fun rewards page showing $2,687 earned all-time after 1 month">
+</div>
 
-<img width="1918" height="594" alt="image (1)" src="https://github.com/user-attachments/assets/4de5d36c-ecb5-4d5a-93fa-275f5e3fc30f" />
+## What you can do
+
+- **Post in one place.** Switch between pump.fun and fomo with a tab. The overlay finds the coin from the page you're on.
+- **Watch your stats live.** Likes and views refresh every 3 seconds while the overlay is open.
+- **Compare your first and latest post.** Each one keeps its own text and stats.
+- **Attach an image or a voice note** on pump.fun.
+- **Keep your draft.** Close the overlay to check the chart, and your text is still there when you open it again.
 
 ## Install
 
-1. Open `chrome://extensions`.
-2. Turn on **Developer mode**.
-3. Click **Load unpacked** and select this folder.
-4. Pin the extension if you want the popup one click away.
+1. Download the code with **Code > Download ZIP** and unzip it, or clone it:
 
-After updating the files, click **Reload** on the extension card, then refresh any open Axiom tab.
+   ```
+   git clone https://github.com/aayusha59/social-trading-overlay.git
+   ```
+
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the `social-trading-overlay` folder.
+4. Sign in to [pump.fun](https://pump.fun), [fomo.family](https://fomo.family), or both in the same Chrome profile.
+5. Refresh any Axiom tab that was already open.
+
+You need Chrome 120 or later. To update, replace the files, click **Reload** on the extension card, and refresh Axiom.
+
+> [!TIP]
+> Use the same wallet on Axiom, pump.fun, and fomo, so that your buys count on all three.
 
 ## Use
 
-1. Sign in to [pump.fun](https://pump.fun) and/or [fomo.family](https://fomo.family) in this browser.
-2. Open a coin page on Axiom (`/token/...` or `/meme/...`).
-3. Click **Callout** next to the megaphone. If the megaphone isn't on the page, the button sits in the bottom right corner.
-4. Pick **pump.fun** or **fomo**.
-5. Type your note. On pump.fun it's optional for a first callout and required for an update.
-6. To add a voice note on pump.fun, click the microphone, talk, then **Stop**. **Play** lets you hear it first. It's uploaded only when you post, and pump.fun publishes a transcript with it. An update with a voice note doesn't need text.
-7. Click **Call out** / **Update callout**, or **Post thesis** / **Update thesis**. Ctrl + Enter works too.
+1. Open a coin on Axiom and click **Callout**, next to the megaphone in the coin header.
+2. Pick **pump.fun** or **fomo**. The overlay remembers your choice.
+3. Write your post.
+4. Click the post button, or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>.
 
-Close it with the X, Esc, or a click outside. Your draft stays until you post it.
+If you already posted on that coin, your next post goes up as an update. To close the overlay, press <kbd>Esc</kbd>, click the X, or click outside it.
 
-If the overlay picked the wrong coin, expand **Wrong coin? Paste the CA** and paste the mint address.
+### Voice notes
 
-The counter shows each site's usual text limit and turns red past it, but nothing is cut off: the site decides whether to take the post.
+<img src="docs/voice.png" align="right" width="360" alt="Recording a voice note in the overlay">
 
-There is no local cooldown. Eligibility, duplicates, and rate limits come from pump.fun and fomo. When fomo refuses a thesis (no trade on the coin, sold too long ago, posting too fast, or moderation), the overlay says why.
+1. On the pump.fun tab, click the microphone. Chrome asks for permission the first time.
+2. Talk for up to 1:59, then click **Stop**.
+3. Click **Play** to hear it, or the X to delete it.
+4. Post it, with or without text.
 
-## Hidden callouts (pump.fun)
+The recording stays on the page until you post. pump.fun publishes a transcript with it.
 
-A callout can exist and still not appear on the public coin page. pump.fun hides it when the author's tracked position is closed (exited, or held amount is 0) on the pump.fun session wallet.
+<br clear="right">
 
-That is pump.fun's listing behavior, not something this extension can override. **Why is my callout hidden?** in the overlay prints the eligibility, position, and on-chain balance data the web client uses. A common case is trading from a different wallet than the one signed in on pump.fun.
+## pump.fun and fomo compared
 
-## Popup
+|                   | pump.fun                               | fomo                                               |
+| ----------------- | -------------------------------------- | -------------------------------------------------- |
+| **You post**      | A callout                              | A thesis on your trade                             |
+| **You need**      | A pump.fun account                     | An open trade, or one you closed in the last 3 hours |
+| **Text**          | 2,000 characters                       | 3,000 characters                                   |
+| **Images**        | Up to 8 MB. Paste, drop, or pick a file. | Not supported by fomo                            |
+| **Voice notes**   | Up to 1:59                             | Not supported by fomo                              |
+| **Stats**         | Likes, views, reposts, quotes, replies | Likes, views, reposts, quotes                      |
 
-The toolbar popup shows the account you're signed in to on pump.fun and fomo, with a link to sign in if you're not. **Recheck** checks both again.
+The counter turns red past the text limit, but the overlay never cuts your text. The site decides whether to take the post.
 
-## How requests are sent
+## Troubleshooting
 
-pump.fun and fomo reject `Origin: chrome-extension://...`. The service worker installs session declarativeNetRequest rules that set Origin to the site's own (`https://pump.fun`, `https://fomo.family`) on its own fetches. If a request still fails (CORS, network, or 401), it runs inside an open tab of that site instead.
+**The Callout button isn't next to the megaphone.** If Axiom doesn't show a megaphone, the button sits in the bottom right corner of the page.
 
-**pump.fun**
+**The overlay shows the wrong coin.** Open **Wrong coin? Paste the CA** and paste the coin's address.
 
-- Create: `POST /callout/create` with `{ coinMint, thesis, version: 2 }`.
-- Update: `POST /callout/{id}/replies` with `{ content }`.
-- Voice note: `POST /callout/media?kind=audio`, then `GET /callout/media/{id}` until it's checked. Its `mediaId` goes in the create or update.
-- Who you are: `GET /auth/my-profile`, then `GET /users/{address}` for the username.
-- Your callout and updates: `GET /callout/{id}` and `GET /callout/{id}/replies?filter=AUTHOR_ONLY`.
-- A `409 DUPLICATE_CALLOUT` is treated as an update.
+**It says I'm not signed in.** Click the extension's icon in the Chrome toolbar. It shows your account on each site and a link to sign in. Click **Recheck** afterward.
 
-**fomo** (`prod-api.fomo.family`)
+**My callout doesn't show on pump.fun.** pump.fun hides a callout when the wallet you're signed in with there no longer holds the coin. A common cause is trading from a different wallet. To see what pump.fun has on record, open **Wrong coin? Paste the CA** and click **Why is my callout hidden?**
 
-- Who you are: `GET /v2/users/current`.
-- Your trade on the coin: `GET /trades?userId&tokenAddress&networkId`. An open trade wins, otherwise the latest closed one.
-- Post: `POST /trades/comment` with `{ tradeId, comment, visibility: "public" }`.
-- Your theses and stats: `GET /trades/{id}/comments` (paged with `lastCommentId`), `POST /engagement/thesisViewCounts`, and `GET /trades/comment/{id}/reposts` for reposts and quotes.
-
-## Layout
-
-```
-manifest.json
-icons/                 toolbar and store icons (16, 32, 48, 128px), pump.fun and fomo logos
-popup/                 toolbar popup
-src/background/        service worker (messages, transport, pump.fun and fomo calls)
-src/content/           Callout button, overlay, and mint detection
-src/shared/            constants, HTTP helpers, the create request, messaging
-```
+**fomo refused my thesis.** The overlay shows the reason, such as no trade on the coin or posting too fast.
 
 ## Privacy
 
-- Uses the existing pump.fun and fomo cookies in this profile.
-- The Origin rewrite applies only to the service worker's own requests to pump.fun and fomo, not to ordinary browsing.
+- The extension uses the pump.fun and fomo sessions in your Chrome profile. It never sees or stores your passwords.
+- It has no server and no analytics. It saves two settings on your computer: your last tab, and your **First** or **Latest** choice.
+- To identify a coin, it sends the address from the page to pump.fun, DexScreener, GeckoTerminal, or Jupiter.
+- It may open a pump.fun or fomo tab in the background when a site refuses a direct request. fomo sign-ins expire after about an hour, so it also opens fomo.family to renew yours, then closes that tab.
 
-## Requirements
+## How it works
 
-Chrome 120 or later (content scripts are ES modules).
+There is no build step. Chrome runs the files in this repo as they are.
+
+<details>
+<summary><b>Requests to pump.fun</b></summary>
+
+| Action               | Request                                                                     |
+| -------------------- | --------------------------------------------------------------------------- |
+| Get your account     | `GET /auth/my-profile`, then `GET /users/{address}` if the username is missing |
+| Post a callout       | `POST /callout/create` with `{ coinMint, thesis, version: 2 }`              |
+| Post an update       | `POST /callout/{id}/replies` with `{ content }`                             |
+| Upload a voice note  | `POST /callout/media?kind=audio`, then `GET /callout/media/{id}` until it's ready |
+| Read posts and stats | `GET /callout/{id}` and `GET /callout/{id}/replies?filter=AUTHOR_ONLY`      |
+
+If pump.fun answers `409 DUPLICATE_CALLOUT`, the extension posts an update instead.
+
+</details>
+
+<details>
+<summary><b>Requests to fomo</b></summary>
+
+| Action               | Request                                                                |
+| -------------------- | ---------------------------------------------------------------------- |
+| Get your account     | `GET /v2/users/current`                                                |
+| Find your trade      | `GET /trades?userId&tokenAddress&networkId`                            |
+| Post a thesis        | `POST /trades/comment` with `{ tradeId, comment, visibility: "public" }` |
+| Read your theses     | `GET /trades/{id}/comments`                                            |
+| Read likes and views | `POST /engagement/thesisViewCounts`                                    |
+| Read reposts         | `GET /trades/comment/{id}/reposts`                                     |
+
+An open trade is used first, then the most recent closed one.
+
+</details>
+
+<details>
+<summary><b>Why it changes the Origin header</b></summary>
+
+pump.fun and fomo reject requests that come from `chrome-extension://`. The service worker adds `declarativeNetRequest` rules that set `Origin` and `Referer` to the site's own address. The rules apply only to the extension's own requests, not to your browsing.
+
+</details>
+
+<details>
+<summary><b>Project layout</b></summary>
+
+```
+manifest.json
+icons/            extension icons, pump.fun and fomo logos
+popup/            toolbar popup
+src/background/   service worker: sign-in, posting, stats, coin lookup
+src/content/      Callout button, overlay, voice recorder, coin detection
+src/shared/       constants, formatting, HTTP and messaging helpers
+```
+
+</details>
+
+---
+
+Not affiliated with Axiom, pump.fun, or fomo.
