@@ -297,18 +297,41 @@ button {
 
 .apc-existing-top {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin-bottom: 4px;
+}
+
+.apc-views {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.apc-views button {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.apc-views button:hover {
+  color: var(--text);
+}
+
+.apc-views button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--text);
 }
 
 .apc-existing-head {
-  margin-bottom: 4px;
   font-weight: 500;
   color: var(--accent);
 }
 
 .apc-live {
   display: none;
+  margin-left: auto;
   color: var(--green);
 }
 

@@ -3,6 +3,7 @@
  * coin, so this looks up that trade first. Routes match the fomo.family web client.
  */
 import { BASE58_FULL, FOMO_API, FOMO_SOLANA_NETWORK } from "../shared/constants.js";
+import { finiteNumber } from "../shared/format.js";
 import { fomoCall } from "./transport.js";
 
 const HEADERS = { "content-type": "application/json", "x-supported-chains": String(FOMO_SOLANA_NETWORK) };
@@ -60,22 +61,82 @@ async function findTrade(userId, mint, createTab) {
   return { ok: true, tradeId: firstTradeId(list.activeTrades) || firstTradeId(list.closedTrades) };
 }
 
-/** Likes and views for one thesis, the way fomo's own feed refreshes them. */
-async function thesisCounts(thesisId) {
+/** Likes and views by thesis id, the way fomo's own feed refreshes them. */
+async function thesisCounts(ids) {
   const res = await fomoApi("/engagement/thesisViewCounts", {
     method: "POST",
-    body: JSON.stringify({ theses: [{ type: "thesis", id: thesisId }] }),
+    body: JSON.stringify({ theses: ids.map((id) => ({ type: "thesis", id })) }),
   });
   const counts = res.body?.responseObject?.counts;
-  if (!res.ok || !Array.isArray(counts)) return null;
-  return counts.find((item) => item?.id === thesisId) || counts[0] || null;
+  if (!res.ok || !Array.isArray(counts)) return {};
+  return Object.fromEntries(
+    counts
+      .filter((c) => c?.id)
+      .map((c) => [c.id, { likes: finiteNumber(c.likeCount), views: finiteNumber(c.viewCount) }]),
+  );
 }
 
-function countOr(value, fallback) {
-  return Number.isFinite(value) ? value : Number.isFinite(fallback) ? fallback : 0;
+const MAX_REPOST_PAGES = 5;
+
+/** fomo lists reposts and quotes together. Empty if the list fails or is too long to count. */
+async function repostCounts(id) {
+  let reposts = 0;
+  let quotes = 0;
+  let query = "";
+  for (let page = 0; page < MAX_REPOST_PAGES; page++) {
+    const res = await fomoApi(`/trades/comment/${encodeURIComponent(id)}/reposts${query}`, { method: "GET" });
+    const { reposts: list, nextCursor } = res.body?.responseObject || {};
+    if (!res.ok || !Array.isArray(list)) return {};
+    for (const item of list) {
+      if (item?.quote) quotes++;
+      else reposts++;
+    }
+    if (!nextCursor) return { reposts, quotes };
+    query = `?cursor=${encodeURIComponent(nextCursor)}`;
+  }
+  return {};
 }
 
-/** Your latest thesis on this coin, with its stats. Never opens a tab. */
+/** Stats by thesis id. Reposts and quotes cost a request per thesis, so they're optional. */
+async function thesisStats(ids, { reposts }) {
+  const [counts, ...lists] = await Promise.all([thesisCounts(ids), ...(reposts ? ids.map(repostCounts) : [])]);
+  return Object.fromEntries(ids.map((id, i) => [id, { ...counts[id], ...lists[i] }]));
+}
+
+const MAX_THESIS_PAGES = 20;
+
+/** Every thesis on a trade, newest first. `complete` is false if the oldest ones couldn't be reached. */
+async function listTheses(tradeId, userId) {
+  const theses = [];
+  let query = "";
+  for (let page = 0; page < MAX_THESIS_PAGES; page++) {
+    const res = await fomoApi(`/trades/${encodeURIComponent(tradeId)}/comments${query}`, { method: "GET" });
+    if (!res.ok) return { ok: page > 0, status: res.status, theses, complete: false };
+    const { comments = [], hasNextPage } = res.body?.responseObject || {};
+    // Every thesis on a trade is its owner's, so these are all yours.
+    theses.push(...comments.filter((c) => c?.id && (!c.userId || c.userId === userId)));
+    const last = comments.at(-1)?.id;
+    if (!hasNextPage || !last) return { ok: true, theses, complete: true };
+    query = `?lastCommentId=${encodeURIComponent(last)}`;
+  }
+  return { ok: true, theses, complete: false };
+}
+
+function thesisPost(comment, stats) {
+  return {
+    id: comment.id,
+    text: comment.comment || "",
+    createdAt: comment.createdAt || null,
+    stats: {
+      likes: finiteNumber(comment.numLikes),
+      views: finiteNumber(comment.viewCount),
+      reposts: comment.numReposts,
+      ...stats[comment.id],
+    },
+  };
+}
+
+/** Your theses on this coin, in the shape described at summarizeCallout. Never opens a tab. */
 export async function fomoThesisState(mint) {
   if (!BASE58_FULL.test(mint || "")) return { ok: false, error: "Invalid mint address" };
   const auth = await fomoAuth();
@@ -84,31 +145,27 @@ export async function fomoThesisState(mint) {
   if (!trade.ok) return { ok: false, status: trade.status };
   if (!trade.tradeId) return { ok: true, existing: null };
 
-  const res = await fomoApi(`/trades/${encodeURIComponent(trade.tradeId)}/comments`, { method: "GET" });
-  if (!res.ok) return { ok: false, status: res.status };
-  // Newest first. Every thesis on a trade is its owner's, so these are all yours.
-  const theses = (res.body?.responseObject?.comments || []).filter((c) => c?.id && (!c.userId || c.userId === auth.user.id));
-  const latest = theses[0];
-  if (!latest) return { ok: true, existing: null };
-  const counts = await thesisCounts(latest.id);
+  const { ok, status, theses, complete } = await listTheses(trade.tradeId, auth.user.id);
+  if (!ok) return { ok: false, status };
+  if (!theses.length) return { ok: true, existing: null };
+  const newest = theses[0];
+  const oldest = complete ? theses.at(-1) : null;
+  const latest = newest === oldest ? null : newest;
+  const stats = await thesisStats([oldest, latest].filter(Boolean).map((c) => c.id), { reposts: true });
   return {
     ok: true,
     existing: {
-      thesisId: latest.id,
-      thesis: latest.comment || "",
-      createdAt: latest.createdAt || null,
-      updateCount: Math.max(0, theses.length - 1),
-      likes: countOr(counts?.likeCount, latest.numLikes),
-      views: countOr(counts?.viewCount, latest.viewCount),
+      id: trade.tradeId,
+      first: oldest && thesisPost(oldest, stats),
+      latest: latest && thesisPost(latest, stats),
+      updateCount: Number.isFinite(newest.olderThesis) ? newest.olderThesis : theses.length - 1,
     },
   };
 }
 
-export async function fomoThesisStats(thesisId) {
-  if (!thesisId) return { ok: false, error: "Missing thesis id" };
-  const counts = await thesisCounts(thesisId);
-  if (!counts) return { ok: false };
-  return { ok: true, likes: countOr(counts.likeCount), views: countOr(counts.viewCount) };
+/** Fresh stats by thesis id. */
+export async function fomoThesisStats(ids, reposts) {
+  return { ok: true, stats: await thesisStats(ids || [], { reposts }) };
 }
 
 export async function postFomoThesis(mint, content) {
